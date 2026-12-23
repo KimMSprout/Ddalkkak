@@ -1,0 +1,759 @@
+{
+  "config": {
+    "gridWidth": 16,
+    "gridHeight": 8,
+    "maxFiles": 20,
+    "maxPopups": 2,
+    "baseFileHp": 10,
+    "baseFileReward": 1,
+    "runSeconds": 60,
+    "maxExtraSeconds": 30,
+    "clickDamage": 2,
+    "critChance": 0.05,
+    "critMultiplier": 2,
+    "autoDamage": 2,
+    "autoInterval": 0.5,
+    "autoRadius": 1,
+    "helperDamageRatio": 0.5,
+    "helperRadius": 0.8,
+    "clockSeconds": 2,
+    "levelBaseFiles": 8,
+    "levelGrowth": 1.5,
+    "augmentChoices": 3,
+    "augmentMaxStacks": 3,
+    "zipFileCount": 4,
+    "virusInterval": 5,
+    "virusRange": 3,
+    "infectedHpRatio": 0.5,
+    "chainRange": 1.5,
+    "chainMaxDepth": 3,
+    "rampPerClick": 0.02,
+    "rampMax": 0.4,
+    "rampResetSeconds": 0.5,
+    "skillBaseCost": 10,
+    "skillCostGrowth": 1.5
+  },
+  "files": [
+    {
+      "id": "Normal",
+      "displayName": "일반 파일",
+      "hp": 1,
+      "reward": 1,
+      "width": 1,
+      "height": 1,
+      "requiredProgram": ""
+    },
+    {
+      "id": "Clock",
+      "displayName": "시계",
+      "hp": 1,
+      "reward": 0,
+      "width": 1,
+      "height": 1,
+      "requiredProgram": ""
+    },
+    {
+      "id": "Popup",
+      "displayName": "광고 팝업",
+      "hp": 8,
+      "reward": 10,
+      "width": 3,
+      "height": 2,
+      "requiredProgram": ""
+    },
+    {
+      "id": "Video",
+      "displayName": "동영상",
+      "hp": 4,
+      "reward": 5,
+      "width": 2,
+      "height": 2,
+      "requiredProgram": ""
+    },
+    {
+      "id": "Zip",
+      "displayName": "압축 파일",
+      "hp": 2,
+      "reward": 0,
+      "width": 1,
+      "height": 1,
+      "requiredProgram": "unzipper"
+    },
+    {
+      "id": "Virus",
+      "displayName": "바이러스",
+      "hp": 2,
+      "reward": 6,
+      "width": 1,
+      "height": 1,
+      "requiredProgram": "antivirus"
+    },
+    {
+      "id": "Encrypted",
+      "displayName": "암호화 파일",
+      "hp": 3,
+      "reward": 4,
+      "width": 1,
+      "height": 1,
+      "requiredProgram": ""
+    }
+  ],
+  "folders": [
+    {
+      "id": "desktop",
+      "displayName": "바탕화면",
+      "hpMultiplier": 1,
+      "rewardMultiplier": 1,
+      "spawnInterval": 0.6,
+      "requiredProgram": "",
+      "spawns": [
+        {
+          "file": "Normal",
+          "weight": 88
+        },
+        {
+          "file": "Clock",
+          "weight": 2
+        },
+        {
+          "file": "Popup",
+          "weight": 10
+        },
+        {
+          "file": "Zip",
+          "weight": 8
+        },
+        {
+          "file": "Virus",
+          "weight": 6
+        }
+      ]
+    },
+    {
+      "id": "download",
+      "displayName": "다운로드",
+      "hpMultiplier": 4,
+      "rewardMultiplier": 5,
+      "spawnInterval": 0.4,
+      "requiredProgram": "download_manager",
+      "spawns": [
+        {
+          "file": "Normal",
+          "weight": 50
+        },
+        {
+          "file": "Clock",
+          "weight": 2
+        },
+        {
+          "file": "Popup",
+          "weight": 15
+        },
+        {
+          "file": "Video",
+          "weight": 20
+        },
+        {
+          "file": "Zip",
+          "weight": 10
+        },
+        {
+          "file": "Virus",
+          "weight": 8
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "displayName": "시스템",
+      "hpMultiplier": 16,
+      "rewardMultiplier": 25,
+      "spawnInterval": 0.25,
+      "requiredProgram": "admin_rights",
+      "spawns": [
+        {
+          "file": "Normal",
+          "weight": 35
+        },
+        {
+          "file": "Clock",
+          "weight": 2
+        },
+        {
+          "file": "Popup",
+          "weight": 15
+        },
+        {
+          "file": "Video",
+          "weight": 15
+        },
+        {
+          "file": "Encrypted",
+          "weight": 15
+        },
+        {
+          "file": "Zip",
+          "weight": 10
+        },
+        {
+          "file": "Virus",
+          "weight": 12
+        }
+      ]
+    }
+  ],
+  "augments": [
+    {
+      "id": "double_click",
+      "displayName": "더블클릭",
+      "description": "클릭이 두 번 들어갈 확률 +20%p",
+      "stat": "DoubleClickChance",
+      "op": "Add",
+      "value": 0.2
+    },
+    {
+      "id": "critical_click",
+      "displayName": "치명적 클릭",
+      "description": "치명타 확률 +10%p",
+      "stat": "CritChance",
+      "op": "Add",
+      "value": 0.1
+    },
+    {
+      "id": "rapid_click",
+      "displayName": "연타 가속",
+      "description": "연속 클릭마다 클릭 피해 +2%, 최대 +40%",
+      "stat": "ClickRamp",
+      "op": "Add",
+      "value": 1
+    },
+    {
+      "id": "big_pointer",
+      "displayName": "큰 포인터",
+      "description": "자동 피해 반경 +25%",
+      "stat": "AutoRadius",
+      "op": "Percent",
+      "value": 0.25
+    },
+    {
+      "id": "helper_cursor",
+      "displayName": "보조 커서",
+      "description": "자동 피해를 주는 보조 커서 +1",
+      "stat": "HelperCursors",
+      "op": "Add",
+      "value": 1
+    },
+    {
+      "id": "overload",
+      "displayName": "과부하",
+      "description": "자동 피해 간격 ×0.8",
+      "stat": "AutoInterval",
+      "op": "Multiply",
+      "value": 0.8
+    },
+    {
+      "id": "alarm_clock",
+      "displayName": "알람 시계",
+      "description": "시계 파일 효과 +100%",
+      "stat": "ClockSeconds",
+      "op": "Percent",
+      "value": 1
+    },
+    {
+      "id": "overtime",
+      "displayName": "연장 근무",
+      "description": "레벨업할 때마다 남은 시간 +3초",
+      "stat": "LevelUpSeconds",
+      "op": "Add",
+      "value": 3
+    },
+    {
+      "id": "chain_delete",
+      "displayName": "연쇄 삭제",
+      "description": "부순 파일 최대 HP의 10%를 주변 파일에 피해",
+      "stat": "ChainDamageRatio",
+      "op": "Add",
+      "value": 0.1
+    },
+    {
+      "id": "popup_killer",
+      "displayName": "팝업 킬러",
+      "description": "광고 팝업에 주는 피해와 보상 +50%",
+      "stat": "PopupBonus",
+      "op": "Add",
+      "value": 0.5
+    }
+  ],
+  "skillNodes": [
+    {
+      "id": "click_damage_1",
+      "branch": "Click",
+      "x": 0,
+      "y": 1,
+      "links": [
+        "start"
+      ],
+      "displayName": "클릭 피해 +2",
+      "stat": "ClickDamage",
+      "op": "Add",
+      "value": 2,
+      "costMultiplier": 1
+    },
+    {
+      "id": "crit_chance_1",
+      "branch": "Click",
+      "x": -1,
+      "y": 2,
+      "links": [
+        "click_damage_1"
+      ],
+      "displayName": "치명타 확률 +10%p",
+      "stat": "CritChance",
+      "op": "Add",
+      "value": 0.1,
+      "costMultiplier": 1
+    },
+    {
+      "id": "click_damage_2",
+      "branch": "Click",
+      "x": 1,
+      "y": 2,
+      "links": [
+        "click_damage_1"
+      ],
+      "displayName": "클릭 피해 +3",
+      "stat": "ClickDamage",
+      "op": "Add",
+      "value": 3,
+      "costMultiplier": 1
+    },
+    {
+      "id": "crit_power_1",
+      "branch": "Click",
+      "x": -2,
+      "y": 3,
+      "links": [
+        "crit_chance_1"
+      ],
+      "displayName": "치명타 배율 +0.5",
+      "stat": "CritMultiplier",
+      "op": "Add",
+      "value": 0.5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "click_damage_3",
+      "branch": "Click",
+      "x": 0,
+      "y": 3,
+      "links": [
+        "crit_chance_1",
+        "click_damage_2"
+      ],
+      "displayName": "클릭 피해 +3",
+      "stat": "ClickDamage",
+      "op": "Add",
+      "value": 3,
+      "costMultiplier": 1
+    },
+    {
+      "id": "click_boost_1",
+      "branch": "Click",
+      "x": 2,
+      "y": 3,
+      "links": [
+        "click_damage_2"
+      ],
+      "displayName": "클릭 피해 ×2",
+      "stat": "ClickDamage",
+      "op": "Multiply",
+      "value": 2,
+      "costMultiplier": 1
+    },
+    {
+      "id": "crit_power_2",
+      "branch": "Click",
+      "x": -2,
+      "y": 4,
+      "links": [
+        "crit_power_1"
+      ],
+      "displayName": "치명타 배율 +0.5",
+      "stat": "CritMultiplier",
+      "op": "Add",
+      "value": 0.5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "click_boost_2",
+      "branch": "Click",
+      "x": 0,
+      "y": 4,
+      "links": [
+        "click_damage_3"
+      ],
+      "displayName": "클릭 피해 ×2.5",
+      "stat": "ClickDamage",
+      "op": "Multiply",
+      "value": 2.5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "double_click",
+      "branch": "Click",
+      "x": 2,
+      "y": 4,
+      "links": [
+        "click_boost_1"
+      ],
+      "displayName": "더블클릭 확률 +10%p",
+      "stat": "DoubleClickChance",
+      "op": "Add",
+      "value": 0.1,
+      "costMultiplier": 1
+    },
+    {
+      "id": "click_boost_3",
+      "branch": "Click",
+      "x": 0,
+      "y": 5,
+      "links": [
+        "click_boost_2",
+        "crit_power_2",
+        "double_click"
+      ],
+      "displayName": "클릭 피해 ×4",
+      "stat": "ClickDamage",
+      "op": "Multiply",
+      "value": 4,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_damage_1",
+      "branch": "Auto",
+      "x": -1,
+      "y": -1,
+      "links": [
+        "start"
+      ],
+      "displayName": "자동 피해 +2",
+      "stat": "AutoDamage",
+      "op": "Add",
+      "value": 2,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_radius_1",
+      "branch": "Auto",
+      "x": -2,
+      "y": 0,
+      "links": [
+        "auto_damage_1"
+      ],
+      "displayName": "자동 반경 +15%",
+      "stat": "AutoRadius",
+      "op": "Percent",
+      "value": 0.15,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_damage_2",
+      "branch": "Auto",
+      "x": -2,
+      "y": -2,
+      "links": [
+        "auto_damage_1"
+      ],
+      "displayName": "자동 피해 +4",
+      "stat": "AutoDamage",
+      "op": "Add",
+      "value": 4,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_radius_2",
+      "branch": "Auto",
+      "x": -3,
+      "y": 1,
+      "links": [
+        "auto_radius_1",
+        "crit_power_1"
+      ],
+      "displayName": "자동 반경 +15%",
+      "stat": "AutoRadius",
+      "op": "Percent",
+      "value": 0.15,
+      "costMultiplier": 1
+    },
+    {
+      "id": "helper_1",
+      "branch": "Auto",
+      "x": -3,
+      "y": -1,
+      "links": [
+        "auto_radius_1",
+        "auto_damage_2"
+      ],
+      "displayName": "보조 커서 +1",
+      "stat": "HelperCursors",
+      "op": "Add",
+      "value": 1,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_boost_1",
+      "branch": "Auto",
+      "x": -3,
+      "y": -3,
+      "links": [
+        "auto_damage_2"
+      ],
+      "displayName": "자동 피해 ×2",
+      "stat": "AutoDamage",
+      "op": "Multiply",
+      "value": 2,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_speed_1",
+      "branch": "Auto",
+      "x": -4,
+      "y": 0,
+      "links": [
+        "auto_radius_2",
+        "helper_1"
+      ],
+      "displayName": "자동 피해 간격 ×0.9",
+      "stat": "AutoInterval",
+      "op": "Multiply",
+      "value": 0.9,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_boost_2",
+      "branch": "Auto",
+      "x": -4,
+      "y": -2,
+      "links": [
+        "helper_1",
+        "auto_boost_1"
+      ],
+      "displayName": "자동 피해 ×2.5",
+      "stat": "AutoDamage",
+      "op": "Multiply",
+      "value": 2.5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "chain_1",
+      "branch": "Auto",
+      "x": -4,
+      "y": -4,
+      "links": [
+        "auto_boost_1"
+      ],
+      "displayName": "연쇄 삭제 피해 +5%",
+      "stat": "ChainDamageRatio",
+      "op": "Add",
+      "value": 0.05,
+      "costMultiplier": 1
+    },
+    {
+      "id": "auto_boost_3",
+      "branch": "Auto",
+      "x": -5,
+      "y": -1,
+      "links": [
+        "auto_speed_1",
+        "auto_boost_2"
+      ],
+      "displayName": "자동 피해 ×4",
+      "stat": "AutoDamage",
+      "op": "Multiply",
+      "value": 4,
+      "costMultiplier": 1
+    },
+    {
+      "id": "time_1",
+      "branch": "Time",
+      "x": 1,
+      "y": -1,
+      "links": [
+        "start"
+      ],
+      "displayName": "제한 시간 +5초",
+      "stat": "RunSeconds",
+      "op": "Add",
+      "value": 5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "clock_rate_1",
+      "branch": "Time",
+      "x": 2,
+      "y": 0,
+      "links": [
+        "time_1"
+      ],
+      "displayName": "시계 등장률 +50%",
+      "stat": "ClockSpawnRate",
+      "op": "Percent",
+      "value": 0.5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "time_2",
+      "branch": "Time",
+      "x": 2,
+      "y": -2,
+      "links": [
+        "time_1"
+      ],
+      "displayName": "제한 시간 +5초",
+      "stat": "RunSeconds",
+      "op": "Add",
+      "value": 5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "clock_power_1",
+      "branch": "Time",
+      "x": 3,
+      "y": 1,
+      "links": [
+        "clock_rate_1",
+        "click_boost_1"
+      ],
+      "displayName": "시계 효과 +1초",
+      "stat": "ClockSeconds",
+      "op": "Add",
+      "value": 1,
+      "costMultiplier": 1
+    },
+    {
+      "id": "level_time_1",
+      "branch": "Time",
+      "x": 3,
+      "y": -1,
+      "links": [
+        "clock_rate_1",
+        "time_2"
+      ],
+      "displayName": "레벨업마다 +1초",
+      "stat": "LevelUpSeconds",
+      "op": "Add",
+      "value": 1,
+      "costMultiplier": 1
+    },
+    {
+      "id": "popup_1",
+      "branch": "Time",
+      "x": 3,
+      "y": -3,
+      "links": [
+        "time_2"
+      ],
+      "displayName": "팝업 피해·보상 +25%",
+      "stat": "PopupBonus",
+      "op": "Add",
+      "value": 0.25,
+      "costMultiplier": 1
+    },
+    {
+      "id": "clock_rate_2",
+      "branch": "Time",
+      "x": 4,
+      "y": 0,
+      "links": [
+        "clock_power_1",
+        "level_time_1"
+      ],
+      "displayName": "시계 등장률 +50%",
+      "stat": "ClockSpawnRate",
+      "op": "Percent",
+      "value": 0.5,
+      "costMultiplier": 1
+    },
+    {
+      "id": "time_3",
+      "branch": "Time",
+      "x": 4,
+      "y": -2,
+      "links": [
+        "level_time_1",
+        "popup_1"
+      ],
+      "displayName": "제한 시간 +10초",
+      "stat": "RunSeconds",
+      "op": "Add",
+      "value": 10,
+      "costMultiplier": 1
+    },
+    {
+      "id": "popup_2",
+      "branch": "Time",
+      "x": 4,
+      "y": -4,
+      "links": [
+        "popup_1"
+      ],
+      "displayName": "팝업 피해·보상 +25%",
+      "stat": "PopupBonus",
+      "op": "Add",
+      "value": 0.25,
+      "costMultiplier": 1
+    },
+    {
+      "id": "time_4",
+      "branch": "Time",
+      "x": 5,
+      "y": -1,
+      "links": [
+        "clock_rate_2",
+        "time_3"
+      ],
+      "displayName": "제한 시간 +10초",
+      "stat": "RunSeconds",
+      "op": "Add",
+      "value": 10,
+      "costMultiplier": 1
+    }
+  ],
+  "programs": [
+    {
+      "id": "unzipper",
+      "displayName": "압축 해제기",
+      "order": 1,
+      "cost": 150,
+      "description": "압축 파일이 나타납니다. 부수면 작은 파일 4개로 터집니다."
+    },
+    {
+      "id": "download_manager",
+      "displayName": "다운로드 관리자",
+      "order": 2,
+      "cost": 800,
+      "description": "다운로드 폴더가 열립니다. 더 단단하고 보상이 큽니다."
+    },
+    {
+      "id": "antivirus",
+      "displayName": "백신",
+      "order": 3,
+      "cost": 4000,
+      "description": "바이러스를 찾아냅니다. 보상이 크지만 방치하면 옆 파일을 감염시킵니다."
+    },
+    {
+      "id": "admin_rights",
+      "displayName": "관리자 권한",
+      "order": 4,
+      "cost": 20000,
+      "description": "시스템 폴더가 열립니다. 가장 단단하고 보상도 가장 큽니다."
+    },
+    {
+      "id": "os_upgrade",
+      "displayName": "OS 업그레이드",
+      "order": 5,
+      "cost": 100000,
+      "description": "새 운영체제로 업그레이드합니다."
+    }
+  ]
+}
