@@ -1,4 +1,5 @@
 using Game.Application;
+using Game.Domain;
 using Game.Infrastructure;
 using Game.Presentation;
 using UnityEngine;
@@ -12,17 +13,20 @@ namespace Game.Bootstrap
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
+        [SerializeField, Tooltip("에디터에서 서버 없이 플레이한다. 재생을 멈추면 진행 상황이 사라진다.")]
+        private bool _useLocalMock = false;
+
         private AppServices _services;
 
         private void Awake()
         {
             DontDestroyOnLoad(gameObject);
-            _services = CreateServices();
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
         private void Start()
         {
+            _services = new AppServices(UnityEngine.Application.isEditor && _useLocalMock ? CreateMockSession() : CreateSession());
             SceneManager.LoadScene(SceneNames.Login);
         }
 
@@ -31,11 +35,17 @@ namespace Game.Bootstrap
             SceneManager.sceneLoaded -= OnSceneLoaded;
         }
 
-        // Supabase 구현이 생기면 여기서 교체한다.
-        private static AppServices CreateServices()
+        private static GameSession CreateSession()
         {
-            var backend = new LocalMockBackend();
-            return new AppServices(backend);
+            var client = new SupabaseClient(new SupabaseHttp(SupabaseProject.Url, SupabaseProject.PublishableKey));
+            return new GameSession(new SupabaseMasterDataSource(client), new SupabaseAuthBackend(client),
+                new SupabaseProgressBackend(client, new PendingRuns()));
+        }
+
+        private static GameSession CreateMockSession()
+        {
+            var backend = new LocalMockBackend(new MasterData(MasterDataJson.LoadDefaultTables()));
+            return new GameSession(new ResourcesMasterDataSource(), backend, backend);
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)

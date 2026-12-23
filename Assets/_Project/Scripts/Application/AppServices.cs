@@ -3,11 +3,11 @@ namespace Game.Application
     /// <summary>Bootstrap이 만들어 각 씬에 넘기는 서비스 묶음.</summary>
     public sealed class AppServices
     {
-        public AppServices(IAuthBackend auth)
+        public AppServices(GameSession session)
         {
-            Auth = auth;
+            Session = session;
         }
 
-        public IAuthBackend Auth { get; }
+        public GameSession Session { get; }
     }
 }
