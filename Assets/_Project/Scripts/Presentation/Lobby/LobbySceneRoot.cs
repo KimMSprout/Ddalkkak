@@ -102,7 +102,7 @@ namespace Game.Presentation
         }
 
         private RectTransform CreateWindow(string title) =>
-            RetroUi.Window(_stage, title, WindowX, WindowY, WindowWidth, WindowHeight, CloseWindows);
+            RetroUi.Window(_stage, title, WindowX, WindowY, WindowWidth, WindowHeight, DismissWindow);
 
         private Image CreateIcon(string sprite, string label, int row, Action onClick)
         {
@@ -163,22 +163,36 @@ namespace Game.Presentation
             _programs.SetVisible(false);
         }
 
+        private void DismissWindow()
+        {
+            CloseWindows();
+            _sounds.Play(Sound.WindowClose);
+        }
+
         private void ShowSkillTree()
         {
             CloseWindows();
             _skillTree.SetVisible(true);
+            _sounds.Play(Sound.WindowOpen);
         }
 
         private void ShowPrograms()
         {
             CloseWindows();
             _programs.SetVisible(true);
+            _sounds.Play(Sound.WindowOpen);
         }
 
         private void OpenFolder(FolderData folder)
         {
-            if (_session.TrySelectFolder(folder.id)) StartRun();
-            else ShowPrograms();
+            if (_session.TrySelectFolder(folder.id))
+            {
+                StartRun();
+                return;
+            }
+
+            _sounds.Play(Sound.Denied);
+            ShowPrograms();
         }
 
         private void StartRun()
@@ -188,7 +202,15 @@ namespace Game.Presentation
             SceneManager.LoadScene(SceneNames.Run);
         }
 
-        private void BuySkill(string id) => RequestAsync(ct => _session.BuySkillAsync(id, ct)).Forget();
+        private void BuySkill(string id) => BuySkillAsync(id).Forget();
+
+        private async UniTaskVoid BuySkillAsync(string id)
+        {
+            if (_isBusy) return;
+
+            // 성공한 소리는 스킬트리가 연출과 함께 낸다
+            if (!await RequestAsync(ct => _session.BuySkillAsync(id, ct))) _sounds.Play(Sound.Denied);
+        }
 
         private void InstallProgram(string id) => InstallAsync(id).Forget();
 

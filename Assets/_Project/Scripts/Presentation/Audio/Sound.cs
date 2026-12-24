@@ -33,6 +33,19 @@ namespace Game.Presentation
         Stamp,
         PowerOff,
         Beep,
-        Boot
+        Boot,
+        RunStart,
+        Popup,
+        Virus,
+        Golden,
+        Swallow,
+        MineArm,
+        Warning,
+        Choices,
+        WindowOpen,
+        WindowClose,
+        Hover,
+        Key,
+        NewRecord
     }
 }

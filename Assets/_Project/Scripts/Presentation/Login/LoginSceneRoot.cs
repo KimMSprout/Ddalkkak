@@ -42,8 +42,12 @@ namespace Game.Presentation
             _signIn = RetroUi.Button(content, "로그인", 110, 164, 130, 36, () => Submit(_session.SignInAsync));
             _signUp = RetroUi.Button(content, "가입", 250, 164, 130, 36, () => Submit(_session.SignUpAsync));
             ShowHint("처음이면 아이디와 비밀번호를 정하고 가입을 누르세요.");
+            _id.onValueChanged.AddListener(_ => PlayKey());
+            _password.onValueChanged.AddListener(_ => PlayKey());
             _id.Select();
         }
+
+        private void PlayKey() => _sounds.Play(Sound.Key, UnityEngine.Random.Range(0.92f, 1.1f));
 
         private void Update()
         {
@@ -63,7 +67,10 @@ namespace Game.Presentation
             else if (_password.text.Length < MinPasswordLength)
                 ShowError($"비밀번호는 {MinPasswordLength}자 이상이어야 합니다.");
             else
+            {
+                _sounds.Play(Sound.Button); // Enter로 보낼 때도 누른 소리가 난다
                 SubmitAsync(authenticate, destroyCancellationToken).Forget();
+            }
         }
 
         private async UniTaskVoid SubmitAsync(Func<string, string, CancellationToken, UniTask<AuthStatus>> authenticate, CancellationToken ct)

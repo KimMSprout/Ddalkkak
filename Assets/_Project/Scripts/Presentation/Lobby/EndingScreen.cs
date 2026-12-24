@@ -132,6 +132,7 @@ namespace Game.Presentation
                 if (before < time && _elapsed >= time) _sounds.Play(Sound.Beep, i == _bootLines.Count - 1 ? 1.5f : 1);
             }
 
+            if (before < _loadStart && _elapsed >= _loadStart) _sounds.Play(Sound.Install);
             _load.Set((_elapsed - _loadStart) / LoadSeconds);
         }
 

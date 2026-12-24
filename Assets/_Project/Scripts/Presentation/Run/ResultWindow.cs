@@ -17,6 +17,7 @@ namespace Game.Presentation
         private const float StampSeconds = 0.14f;
         private const float ShakeSeconds = 0.2f;
         private const float DimAlpha = 0.4f;
+        private const float FanfareDelay = 0.25f; // 도장 소리에 묻히지 않게 조금 뒤에 울린다
         private const int LineCount = 3;
 
         private readonly GameSounds _sounds;
@@ -33,6 +34,7 @@ namespace Game.Presentation
         private float _elapsed;
         private long _shown;
         private bool _hasLanded;
+        private bool _hasCheered;
 
         public ResultWindow(Transform stage, RunResult result, bool isNewRecord, GameSounds sounds, Action onContinue)
         {
@@ -64,8 +66,8 @@ namespace Game.Presentation
 
         public void ShowSaving() => Show("저장하는 중...", RetroUi.MutedColor, false);
         public void ShowSaved() => Show("저장했습니다", RetroUi.MutedColor, true);
-        public void ShowQueued() => Show("연결이 끊겼습니다. 다시 연결되면 자동으로 저장합니다.", RetroUi.AlertColor, true);
-        public void ShowRejected() => Show("서버가 이 판의 결과를 받아들이지 않았습니다.", RetroUi.AlertColor, true);
+        public void ShowQueued() => ShowProblem("연결이 끊겼습니다. 다시 연결되면 자동으로 저장합니다.");
+        public void ShowRejected() => ShowProblem("서버가 이 판의 결과를 받아들이지 않았습니다.");
 
         public void Animate(float deltaTime)
         {
@@ -83,7 +85,9 @@ namespace Game.Presentation
 
             time -= CountSeconds;
             _reward.rectTransform.localScale = Vector3.one * (1 + 0.25f * Pulse(time, 0.2f));
-            _records.maxVisibleLines = time < 0 ? 0 : Mathf.Min(LineCount, 1 + (int)(time / LineInterval));
+            var lines = time < 0 ? 0 : Mathf.Min(LineCount, 1 + (int)(time / LineInterval));
+            if (lines > _records.maxVisibleLines) _sounds.Play(Sound.Key);
+            _records.maxVisibleLines = lines;
 
             time -= LineInterval * LineCount;
             AnimateStamp(time);
@@ -104,6 +108,12 @@ namespace Game.Presentation
                 _sounds.Play(Sound.Stamp);
             }
 
+            if (time >= StampSeconds + FanfareDelay && !_hasCheered)
+            {
+                _hasCheered = true;
+                _sounds.Play(Sound.NewRecord);
+            }
+
             _window.anchoredPosition = _windowPosition + Random.insideUnitCircle.normalized * (8 * Pulse(time - StampSeconds, ShakeSeconds));
         }
 
@@ -121,6 +131,12 @@ namespace Game.Presentation
             RetroUi.CenterPivot(frame.rectTransform);
             frame.rectTransform.localRotation = Quaternion.Euler(0, 0, 12);
             return frame.rectTransform;
+        }
+
+        private void ShowProblem(string status)
+        {
+            _sounds.Play(Sound.Denied);
+            Show(status, RetroUi.AlertColor, true);
         }
 
         private void Show(string status, Color color, bool enabled)

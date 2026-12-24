@@ -14,7 +14,9 @@ namespace Game.Presentation
         private const float SuckDelay = 0.045f; // 가까운 파일부터 차례로 들어간다
         private const float LeaveSeconds = 0.4f;
         private const int SwirlCount = 24;
+        private const int MaxSemitones = 12;
 
+        private readonly GameSounds _sounds;
         private readonly RectTransform _root;
         private readonly Image _icon;
         private readonly List<Image> _swirl = new List<Image>();
@@ -25,11 +27,13 @@ namespace Game.Presentation
         private float _elapsed;
         private float _closed;
         private int _count;
+        private int _arrived;
 
         /// <param name="release">다 삼킨 파일의 그림을 돌려준다.</param>
         /// <param name="spit">휴지통이 닫히는 순간. 위치, 모은 용량, 삼킨 파일 수를 넘긴다.</param>
-        public RecycleBinView(Transform layer, Action<RunFileView> release, Action<Vector2, double, int> spit)
+        public RecycleBinView(Transform layer, GameSounds sounds, Action<RunFileView> release, Action<Vector2, double, int> spit)
         {
+            _sounds = sounds;
             _release = release;
             _spit = spit;
             _root = RetroUi.Rect(layer, "RecycleBin", 0, 0, 0, 0);
@@ -56,6 +60,7 @@ namespace Game.Presentation
             _elapsed = 0;
             _closed = 0;
             _count = 0;
+            _arrived = 0;
             _root.anchoredPosition = position;
             _root.localScale = Vector3.zero;
             _icon.sprite = Art.Get("bin_open");
@@ -98,7 +103,14 @@ namespace Game.Presentation
             }
 
             for (var i = 0; i < _files.Count; i++)
-                _files[i].View.Suck(_files[i].From, _position, Mathf.Clamp01((_elapsed - i * SuckDelay) / (PopSeconds + SuckSeconds)));
+            {
+                var progress = Mathf.Clamp01((_elapsed - i * SuckDelay) / (PopSeconds + SuckSeconds));
+                _files[i].View.Suck(_files[i].From, _position, progress);
+                if (progress < 1 || i < _arrived) continue;
+
+                _arrived = i + 1;
+                _sounds.Play(Sound.Swallow, GameSounds.Semitones(Mathf.Min(i, MaxSemitones))); // 삼킬수록 음이 올라간다
+            }
         }
 
         private void Close()

@@ -60,6 +60,7 @@ namespace Game.Presentation
         private bool _clickPending;
         private bool _isSaving;
         private int _cardCount;
+        private int _mineCount;
         private bool _wasDefragmenting;
 
         public override void Initialize(AppServices services, GameSounds sounds)
@@ -85,7 +86,7 @@ namespace Game.Presentation
             var effectLayer = CreateLayer("Effects");
             _effects = new RunEffects(effectLayer);
             _cards = new CardCascadeView(cardLayer, ToBoard);
-            _bin = new RecycleBinView(binLayer, Release, SpitReward);
+            _bin = new RecycleBinView(binLayer, sounds, Release, SpitReward);
             _mines = new MineFieldView(mineLayer, _effects, ToBoard);
             _defrag = new DefragView(defragLayer, (float)config.defragHeight * CellSize);
             _skillLayers = new[] { defragLayer, mineLayer, cardLayer };
@@ -101,6 +102,7 @@ namespace Game.Presentation
             _quitWindow = new QuitWindow(stage, Quit, CloseQuit);
             ShowEvents();
             Render(_run.CursorX, _run.CursorY);
+            _sounds.Play(Sound.RunStart);
             Cursor.visible = false;
         }
 
@@ -193,9 +195,14 @@ namespace Game.Presentation
             _clickPending = false;
             Cursor.visible = true;
             _quitWindow.SetVisible(true);
+            _sounds.Play(Sound.WindowOpen);
         }
 
-        private void CloseQuit() => _quitWindow.SetVisible(false);
+        private void CloseQuit()
+        {
+            _quitWindow.SetVisible(false);
+            _sounds.Play(Sound.WindowClose);
+        }
 
         private void Quit()
         {
@@ -229,6 +236,7 @@ namespace Game.Presentation
                         var view = _pool.Count > 0 ? _pool.Pop() : new RunFileView(_iconLayer);
                         view.Bind(file, file.Kind == FileKind.Popup ? _popupLayer : _iconLayer, ToBoard(file.X, file.Y), CellSize);
                         _views.Add(file.Id, view);
+                        if (file.Kind == FileKind.Popup) _sounds.Play(Sound.Popup);
                         break;
                     case RunEventType.FileDamaged:
                         _views[file.Id].Refresh(file);
@@ -237,6 +245,7 @@ namespace Game.Presentation
                         break;
                     case RunEventType.FileInfected:
                         _views[file.Id].Refresh(file);
+                        _sounds.Play(Sound.Virus, Random.Range(0.9f, 1.1f), 0.6f);
                         break;
                     case RunEventType.FileDestroyed:
                         if (file == swallowed) Swallow(file, runEvent.Value);
@@ -280,10 +289,12 @@ namespace Game.Presentation
                 }
             }
 
-            // 카드와 조각 모음은 따로 기록이 없어서 새로 생겼는지로 안다
+            // 카드, 지뢰, 조각 모음은 따로 기록이 없어서 새로 생겼는지로 안다
             if (_run.Cards.Count > _cardCount) _sounds.Play(Sound.Card, Random.Range(0.9f, 1.1f));
             if (_run.IsDefragmenting && !_wasDefragmenting) _sounds.Play(Sound.Defrag);
+            if (_run.Mines.Count > _mineCount) _sounds.Play(Sound.MineArm);
             _cardCount = _run.Cards.Count;
+            _mineCount = _run.Mines.Count;
             _wasDefragmenting = _run.IsDefragmenting;
         }
 
@@ -321,6 +332,7 @@ namespace Game.Presentation
             var isBig = file.Width > 1;
             if (isBig) _impact.Hit(11, 0.06f);
             _sounds.PlayBreak(isBig);
+            if (file.IsGolden) _sounds.Play(Sound.Golden);
             var isRich = isBig || file.IsGolden;
             _effects.Burst(position, isRich ? 16 : 5, RewardColor);
             if (reward <= 0) return;
@@ -398,6 +410,7 @@ namespace Game.Presentation
             Cursor.visible = true;
             _clickPending = false;
             _augmentWindow.Show(_run, _session.Data.Config.augmentMaxStacks);
+            _sounds.Play(Sound.Choices);
         }
 
         private void ReadAugmentKeys()
@@ -452,7 +465,9 @@ namespace Game.Presentation
 
         private void Continue()
         {
-            if (!_isSaving && _resultWindow.IsReady) SceneManager.LoadScene(SceneNames.Lobby);
+            if (_isSaving || !_resultWindow.IsReady) return;
+            _sounds.Play(Sound.Button); // Space로 넘어갈 때도 누른 소리가 난다
+            SceneManager.LoadScene(SceneNames.Lobby);
         }
 
         private RectTransform CreateLayer(string layerName) =>

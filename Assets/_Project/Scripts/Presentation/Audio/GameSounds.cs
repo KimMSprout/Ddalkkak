@@ -15,7 +15,7 @@ namespace Game.Presentation
         private const int VoiceCount = 20;
         private const float MinInterval = 0.05f; // 같은 소리가 한꺼번에 겹쳐 커지지 않게 한다
         private const float ChainSeconds = 0.7f;
-        private const float MasterVolume = 0.5f; // 스킬이 한꺼번에 터져도 소리가 찢어지지 않는 크기
+        private const float MasterVolume = 0.45f; // 스킬이 한꺼번에 터져도 소리가 찢어지지 않는 크기
 
         // 이어서 부술 때마다 올라가는 음. 5음계라 어떤 순서로 겹쳐도 어울린다
         private static readonly int[] ChainSemitones = { 0, 2, 4, 7, 9, 12, 14, 16 };
@@ -23,6 +23,7 @@ namespace Game.Presentation
         private readonly Dictionary<Sound, AudioClip> _clips = new Dictionary<Sound, AudioClip>();
         private readonly Dictionary<Sound, float> _playedAt = new Dictionary<Sound, float>();
         private readonly List<AudioSource> _voices = new List<AudioSource>();
+        private Button _hovered;
         private int _nextVoice;
         private int _chain;
         private float _brokenAt = float.MinValue;
@@ -50,13 +51,15 @@ namespace Game.Presentation
 
         private void Update()
         {
-            if (Pointer.current == null || !Pointer.current.press.wasPressedThisFrame) return;
-            if (EventSystem.current == null || !(EventSystem.current.currentInputModule is InputSystemUIInputModule module)) return;
+            if (Pointer.current == null || EventSystem.current == null) return;
+            if (!(EventSystem.current.currentInputModule is InputSystemUIInputModule module)) return;
 
-            // 화면마다 버튼에 소리를 달지 않도록 눌린 버튼을 여기서 한 번에 찾는다
-            var pressed = module.GetLastRaycastResult(Pointer.current.deviceId).gameObject;
-            var button = pressed == null ? null : pressed.GetComponentInParent<Button>();
-            if (button != null) Play(button.interactable ? Sound.Button : Sound.Denied);
+            // 화면마다 버튼에 소리를 달지 않도록 커서 아래의 버튼을 여기서 한 번에 찾는다
+            var target = module.GetLastRaycastResult(Pointer.current.deviceId).gameObject;
+            var button = target == null ? null : target.GetComponentInParent<Button>();
+            if (button != null && button != _hovered) Play(Sound.Hover);
+            _hovered = button;
+            if (button != null && Pointer.current.press.wasPressedThisFrame) Play(button.interactable ? Sound.Button : Sound.Denied);
         }
 
         public void ToggleMuted()
@@ -64,6 +67,7 @@ namespace Game.Presentation
             SetMuted(!IsMuted);
             PlayerPrefs.SetInt(MutedKey, IsMuted ? 1 : 0);
             PlayerPrefs.Save();
+            Play(Sound.Button); // 다시 켰을 때 소리가 나는지 바로 알 수 있게 한다
         }
 
         public void Play(Sound sound, float pitch = 1, float volume = 1)

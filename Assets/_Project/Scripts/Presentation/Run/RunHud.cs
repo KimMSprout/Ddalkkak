@@ -19,6 +19,7 @@ namespace Game.Presentation
         private const float BumpSeconds = 0.15f;
         private const float LevelUpSeconds = 0.5f;
         private const float ChipSeconds = 0.35f;
+        private const double WarningRatio = 0.8; // 블루 스크린이 곧 터진다고 알리는 오류 비율
 
         private static readonly Color RewardBumpColor = new Color32(190, 110, 0, 255);
         private static readonly Color LevelUpColor = new Color32(255, 235, 110, 255);
@@ -34,6 +35,7 @@ namespace Game.Presentation
         private readonly ProgressBar _errorGauge; // 블루 스크린을 찍지 않았으면 null
         private readonly TextMeshProUGUI _errorCount;
         private readonly Dictionary<string, TextMeshProUGUI> _augments = new Dictionary<string, TextMeshProUGUI>();
+        private bool _isWarned;
         private int _lastSecond = int.MaxValue;
         private float _sinceTick = float.MaxValue;
         private double _shownReward;
@@ -152,7 +154,10 @@ namespace Game.Presentation
 
             _errorGauge.Set(Mathf.Clamp01((float)run.BlueScreenCharge / run.BlueScreenRequired));
             _errorCount.text = $"오류 {run.BlueScreenCharge}/{run.BlueScreenRequired}";
-            _errorCount.color = run.BlueScreenCharge >= run.BlueScreenRequired * 0.8 ? RetroUi.AlertColor : RetroUi.TextColor;
+            var isWarned = run.BlueScreenCharge >= run.BlueScreenRequired * WarningRatio;
+            if (isWarned && !_isWarned) _sounds.Play(Sound.Warning);
+            _isWarned = isWarned;
+            _errorCount.color = isWarned ? RetroUi.AlertColor : RetroUi.TextColor;
         }
 
         /// <param name="chosenId">방금 고른 증강. 작업 표시줄에서 튀어 오른다.</param>
