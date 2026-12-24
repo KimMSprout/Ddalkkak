@@ -23,6 +23,8 @@ namespace Game.Presentation
         private static readonly Color RewardBumpColor = new Color32(190, 110, 0, 255);
         private static readonly Color LevelUpColor = new Color32(255, 235, 110, 255);
 
+        private readonly GameSounds _sounds;
+        private readonly MuteButton _mute;
         private readonly TextMeshProUGUI _time;
         private readonly TextMeshProUGUI _countdown;
         private readonly TextMeshProUGUI _reward;
@@ -42,8 +44,9 @@ namespace Game.Presentation
         private float _chipBump;
 
         /// <param name="board">마지막 카운트다운을 파일 뒤에 크게 그릴 바탕화면.</param>
-        public RunHud(Transform stage, RectTransform board, string folderName, bool hasBlueScreen, Action onQuit)
+        public RunHud(Transform stage, RectTransform board, string folderName, bool hasBlueScreen, GameSounds sounds, Action onQuit)
         {
+            _sounds = sounds;
             _countdown = RetroUi.Label(board, "", 300, 0, 0, board.sizeDelta.x, board.sizeDelta.y, TextAlignmentOptions.Center, true);
             _countdown.transform.SetAsFirstSibling();
             RetroUi.CenterPivot(_countdown.rectTransform);
@@ -58,6 +61,7 @@ namespace Game.Presentation
             _time = RetroUi.Label(clock.transform, "", 26, 0, 0, 150, 36, TextAlignmentOptions.Center, true);
             RetroUi.CenterPivot(_time.rectTransform);
             RetroUi.Button(bar.transform, "종료 [Esc]", 727, 6, 110, 32, onQuit);
+            _mute = new MuteButton(bar.transform, 843, 6, sounds);
             _reward = RetroUi.Label(bar.transform, "", 22, 0, 0, 304, 44, TextAlignmentOptions.Right, true);
             _reward.rectTransform.pivot = new Vector2(1, 0.5f); // 커질 때 화면 밖으로 나가지 않게 오른쪽 끝을 고정한다
             _reward.rectTransform.anchoredPosition = new Vector2(RewardRight, BarMiddle);
@@ -81,6 +85,7 @@ namespace Game.Presentation
         /// <param name="reward">표시할 용량. 조각이 아직 날아오는 중이면 실제보다 작다.</param>
         public void Animate(RunSimulation run, double reward, float deltaTime)
         {
+            _mute.Update();
             AnimateTime(deltaTime);
             AnimateReward(reward, deltaTime);
             AnimateExperience((float)run.Experience / run.RequiredExperience, deltaTime);
@@ -108,7 +113,9 @@ namespace Game.Presentation
             if (!isTick) return;
 
             _sinceTick = 0;
-            _countdown.text = second <= CountdownSeconds ? second.ToString() : "";
+            var isCountdown = second <= CountdownSeconds;
+            _sounds.Play(Sound.Tick, isCountdown ? 1.5f : 1, isCountdown ? 1 : 0.5f);
+            _countdown.text = isCountdown ? second.ToString() : "";
         }
 
         private void AnimateExperience(float experience, float deltaTime)

@@ -9,6 +9,6 @@ namespace Game.Presentation
     /// </summary>
     public abstract class SceneRoot : MonoBehaviour
     {
-        public abstract void Initialize(AppServices services);
+        public abstract void Initialize(AppServices services, GameSounds sounds);
     }
 }

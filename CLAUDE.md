@@ -35,6 +35,7 @@ Unity 6000.3.22f1 (2D URP) → WebGL, itch.io 제출. 마감 2026-12-24 15:00.
 - 스킬트리는 `links`로 이어진 그래프다. 방향이 없고, `start`에 이어진 노드는 처음부터 열려 있다.
 - UI는 프리팹 없이 `RetroUi`로 코드에서 만든다. 무대는 1280×720이고 위치는 부모의 왼쪽 위 기준이다.
 - 그림은 `Resources/Art/`, 폰트는 `Resources/Fonts/`에 두고 `Art`로 읽는다. 스탯 아이콘 이름은 `stat_` + `StatId` 이름이다. 일반 파일 아이콘은 `file_` + 확장자(`file_pdf`)이고, 이름 목록은 `RunFileView`에 있다.
+- 효과음은 `Resources/Audio/`에 두고 `GameSounds`로 낸다. `Sound`의 이름이 곧 파일 이름이다. 버튼 소리는 `GameSounds`가 알아서 낸다.
 - 비동기는 UniTask를 쓴다. WebGL에는 스레드가 없으므로 `Task.Run`과 `UniTask.RunOnThreadPool`은 쓰지 않는다.
 - 입력은 Input System 패키지만 켜져 있다. `UnityEngine.Input`은 쓰지 않는다.
 - 서버는 2-tier다. 클라이언트가 Supabase를 직접 부르고, 정산과 구매 규칙은 Postgres 함수(RPC)에 둔다. 중간 서버는 없다.

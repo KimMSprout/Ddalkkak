@@ -16,6 +16,7 @@ namespace Game.Presentation
         private const int MaxPasswordLength = 64;
 
         private GameSession _session;
+        private GameSounds _sounds;
         private TMP_InputField _id;
         private TMP_InputField _password;
         private TextMeshProUGUI _message;
@@ -23,9 +24,10 @@ namespace Game.Presentation
         private Button _signUp;
         private bool _isBusy;
 
-        public override void Initialize(AppServices services)
+        public override void Initialize(AppServices services, GameSounds sounds)
         {
             _session = services.Session;
+            _sounds = sounds;
 
             var stage = RetroUi.CreateStage(transform);
             RetroUi.Label(stage, "Ddalkkak", 64, 0, 110, 1280, 80, TextAlignmentOptions.Center, true).color = Color.white;
@@ -74,6 +76,7 @@ namespace Game.Presentation
             switch (status)
             {
                 case AuthStatus.Success:
+                    _sounds.Play(Sound.Installed);
                     SceneManager.LoadScene(SceneNames.Lobby);
                     break;
                 case AuthStatus.IdTaken:
@@ -103,6 +106,7 @@ namespace Game.Presentation
 
         private void ShowError(string text)
         {
+            _sounds.Play(Sound.Denied);
             _message.color = RetroUi.AlertColor;
             _message.text = text;
         }

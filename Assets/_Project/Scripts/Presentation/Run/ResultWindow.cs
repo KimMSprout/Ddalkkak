@@ -19,6 +19,7 @@ namespace Game.Presentation
         private const float DimAlpha = 0.4f;
         private const int LineCount = 3;
 
+        private readonly GameSounds _sounds;
         private readonly Image _dim;
         private readonly RectTransform _window;
         private readonly Vector2 _windowPosition;
@@ -30,9 +31,12 @@ namespace Game.Presentation
         private readonly long _amount;
         private readonly bool _isNewRecord;
         private float _elapsed;
+        private long _shown;
+        private bool _hasLanded;
 
-        public ResultWindow(Transform stage, RunResult result, bool isNewRecord, Action onContinue)
+        public ResultWindow(Transform stage, RunResult result, bool isNewRecord, GameSounds sounds, Action onContinue)
         {
+            _sounds = sounds;
             _amount = result.Reward;
             _isNewRecord = isNewRecord;
             _dim = RetroUi.Image(stage, "Dim", null, 0, 0, RetroUi.StageWidth, RetroUi.StageHeight);
@@ -72,7 +76,10 @@ namespace Game.Presentation
 
             time -= OpenSeconds;
             var counted = 1 - Mathf.Pow(1 - Mathf.Clamp01(time / CountSeconds), 3); // 빠르게 오르다가 끝에서 느려진다
-            _reward.text = RetroUi.Megabytes(counted >= 1 ? _amount : (long)(_amount * (double)counted));
+            var shown = counted >= 1 ? _amount : (long)(_amount * (double)counted);
+            if (shown != _shown) _sounds.Play(Sound.Count, 0.8f + 0.6f * counted);
+            _shown = shown;
+            _reward.text = RetroUi.Megabytes(shown);
 
             time -= CountSeconds;
             _reward.rectTransform.localScale = Vector3.one * (1 + 0.25f * Pulse(time, 0.2f));
@@ -91,6 +98,12 @@ namespace Game.Presentation
 
             var fall = Mathf.Clamp01(time / StampSeconds);
             _stamp.localScale = Vector3.one * Mathf.Lerp(3, 1, fall * fall);
+            if (fall >= 1 && !_hasLanded)
+            {
+                _hasLanded = true;
+                _sounds.Play(Sound.Stamp);
+            }
+
             _window.anchoredPosition = _windowPosition + Random.insideUnitCircle.normalized * (8 * Pulse(time - StampSeconds, ShakeSeconds));
         }
 

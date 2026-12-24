@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace Game.Presentation
+{
+    /// <summary>효과음을 낸다. 씬이 바뀌어도 소리가 끊기지 않게 Bootstrap과 함께 살아 있다.</summary>
+    public sealed class GameSounds : MonoBehaviour
+    {
+        private const string MutedKey = "sound_muted";
+        private const int VoiceCount = 20;
+        private const float MinInterval = 0.05f; // 같은 소리가 한꺼번에 겹쳐 커지지 않게 한다
+        private const float ChainSeconds = 0.7f;
+        private const float MasterVolume = 0.5f; // 스킬이 한꺼번에 터져도 소리가 찢어지지 않는 크기
+
+        // 이어서 부술 때마다 올라가는 음. 5음계라 어떤 순서로 겹쳐도 어울린다
+        private static readonly int[] ChainSemitones = { 0, 2, 4, 7, 9, 12, 14, 16 };
+
+        private readonly Dictionary<Sound, AudioClip> _clips = new Dictionary<Sound, AudioClip>();
+        private readonly Dictionary<Sound, float> _playedAt = new Dictionary<Sound, float>();
+        private readonly List<AudioSource> _voices = new List<AudioSource>();
+        private int _nextVoice;
+        private int _chain;
+        private float _brokenAt = float.MinValue;
+
+        public bool IsMuted { get; private set; }
+
+        private void Awake()
+        {
+            foreach (Sound sound in Enum.GetValues(typeof(Sound)))
+            {
+                var clip = Resources.Load<AudioClip>("Audio/" + sound);
+                if (clip == null) Debug.LogError($"소리가 없습니다: Resources/Audio/{sound}");
+                else _clips.Add(sound, clip);
+            }
+
+            for (var i = 0; i < VoiceCount; i++)
+            {
+                var voice = gameObject.AddComponent<AudioSource>();
+                voice.playOnAwake = false;
+                _voices.Add(voice);
+            }
+
+            SetMuted(PlayerPrefs.GetInt(MutedKey, 0) == 1);
+        }
+
+        private void Update()
+        {
+            if (Pointer.current == null || !Pointer.current.press.wasPressedThisFrame) return;
+            if (EventSystem.current == null || !(EventSystem.current.currentInputModule is InputSystemUIInputModule module)) return;
+
+            // 화면마다 버튼에 소리를 달지 않도록 눌린 버튼을 여기서 한 번에 찾는다
+            var pressed = module.GetLastRaycastResult(Pointer.current.deviceId).gameObject;
+            var button = pressed == null ? null : pressed.GetComponentInParent<Button>();
+            if (button != null) Play(button.interactable ? Sound.Button : Sound.Denied);
+        }
+
+        public void ToggleMuted()
+        {
+            SetMuted(!IsMuted);
+            PlayerPrefs.SetInt(MutedKey, IsMuted ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        public void Play(Sound sound, float pitch = 1, float volume = 1)
+        {
+            if (IsMuted || !_clips.TryGetValue(sound, out var clip)) return;
+            if (_playedAt.TryGetValue(sound, out var playedAt) && Time.unscaledTime - playedAt < MinInterval) return;
+
+            _playedAt[sound] = Time.unscaledTime;
+            var voice = _voices[_nextVoice];
+            _nextVoice = (_nextVoice + 1) % _voices.Count;
+            voice.clip = clip;
+            voice.pitch = pitch;
+            voice.volume = volume * MasterVolume;
+            voice.Play();
+        }
+
+        /// <summary>파일이 부서지는 소리. 이어서 부수면 음이 점점 올라간다.</summary>
+        public void PlayBreak(bool isBig)
+        {
+            _chain = Time.unscaledTime - _brokenAt < ChainSeconds ? _chain + 1 : 0;
+            _brokenAt = Time.unscaledTime;
+            if (isBig) Play(Sound.BigBreak);
+            Play(Sound.Break, Semitones(ChainSemitones[Mathf.Min(_chain, ChainSemitones.Length - 1)]));
+        }
+
+        public static float Semitones(int count) => Mathf.Pow(2, count / 12f);
+
+        private void SetMuted(bool muted)
+        {
+            IsMuted = muted;
+            if (!muted) return;
+            foreach (var voice in _voices) voice.Stop();
+        }
+    }
+}

@@ -30,6 +30,7 @@ namespace Game.Presentation
         private readonly List<RectTransform> _helpers = new List<RectTransform>();
 
         private GameSession _session;
+        private GameSounds _sounds;
         private RunSimulation _run;
         private RectTransform _board;
         private RectTransform _iconLayer;
@@ -58,10 +59,13 @@ namespace Game.Presentation
         private float _augmentDelay;
         private bool _clickPending;
         private bool _isSaving;
+        private int _cardCount;
+        private bool _wasDefragmenting;
 
-        public override void Initialize(AppServices services)
+        public override void Initialize(AppServices services, GameSounds sounds)
         {
             _session = services.Session;
+            _sounds = sounds;
             _run = _session.StartRun();
             _camera = Camera.main;
 
@@ -89,9 +93,9 @@ namespace Game.Presentation
             _cursorLayer = CreateLayer("Cursors");
             _cursor = new RunCursor(areaLayer, _cursorLayer);
 
-            _hud = new RunHud(stage, _board, _session.Data.Folder(_session.SelectedFolderId).displayName, _run.HasBlueScreen, OpenQuit);
+            _hud = new RunHud(stage, _board, _session.Data.Folder(_session.SelectedFolderId).displayName, _run.HasBlueScreen, sounds, OpenQuit);
             var chipLayer = RetroUi.Rect(stage, "Chips", 0, 0, RetroUi.StageWidth, RetroUi.StageHeight);
-            _chips = new RewardChips(chipLayer, _hud.BumpReward);
+            _chips = new RewardChips(chipLayer, CollectReward);
             _blueScreen = new BlueScreenView(stage);
             _augmentWindow = new AugmentWindow(stage, ChooseAugment);
             _quitWindow = new QuitWindow(stage, Quit, CloseQuit);
@@ -158,7 +162,12 @@ namespace Game.Presentation
             {
                 _accumulator -= (float)RunSimulation.TickSeconds;
                 _run.Step(new RunInput(x, y, _clickPending));
-                if (_clickPending) _cursor.Click(ToBoard(_run.CursorX, _run.CursorY));
+                if (_clickPending)
+                {
+                    _cursor.Click(ToBoard(_run.CursorX, _run.CursorY));
+                    _sounds.Play(Sound.Click);
+                }
+
                 _clickPending = false;
                 ShowEvents();
             }
@@ -235,17 +244,21 @@ namespace Game.Presentation
                         break;
                     case RunEventType.DogBit:
                         _dog?.Bite(ToBoard(file.X, file.Y));
+                        _sounds.Play(Sound.Dog, Random.Range(0.9f, 1.15f), 0.7f);
                         break;
                     case RunEventType.StaticArced:
                         _arcs.Show(arcStart, ToBoard(file.X, file.Y));
                         arcStart = ToBoard(file.X, file.Y);
+                        _sounds.Play(Sound.Zap, Random.Range(0.9f, 1.2f), 0.7f);
                         break;
                     case RunEventType.BlueScreen:
                         _blueScreen.Show((int)runEvent.Value);
                         _impact.Hit(18, BlueScreenView.HoldSeconds);
+                        _sounds.Play(Sound.BlueScreen);
                         break;
                     case RunEventType.BinOpened:
                         _bin.Open(ToBoard(runEvent.X, runEvent.Y));
+                        _sounds.Play(Sound.BinOpen);
                         break;
                     case RunEventType.BinSwallowed:
                         swallowed = file; // 바로 뒤에 이 파일이 부서졌다는 기록이 오면 휴지통으로 보낸다
@@ -253,16 +266,31 @@ namespace Game.Presentation
                     case RunEventType.MineExploded:
                         _mines.Explode(ToBoard(runEvent.X, runEvent.Y), (float)_session.Data.Config.mineRadius * CellSize, (int)runEvent.Value);
                         _impact.Hit(8, 0.03f);
+                        _sounds.Play(Sound.Mine, Random.Range(0.9f, 1.15f), 0.8f);
                         break;
                     case RunEventType.LevelUp:
                         _hud.ShowLevelUp();
+                        _sounds.Play(Sound.LevelUp);
                         _effects.ShowText("레벨 업!", ToBoard(_run.CursorX, _run.CursorY + 1.4), 36, RewardColor, 2.2f);
                         break;
                     case RunEventType.TimeExtended:
                         _effects.ShowText($"+{runEvent.Value:0.#}초", ToBoard(_run.CursorX, _run.CursorY + 0.8), 24, TimeColor);
+                        _sounds.Play(Sound.Time);
                         break;
                 }
             }
+
+            // 카드와 조각 모음은 따로 기록이 없어서 새로 생겼는지로 안다
+            if (_run.Cards.Count > _cardCount) _sounds.Play(Sound.Card, Random.Range(0.9f, 1.1f));
+            if (_run.IsDefragmenting && !_wasDefragmenting) _sounds.Play(Sound.Defrag);
+            _cardCount = _run.Cards.Count;
+            _wasDefragmenting = _run.IsDefragmenting;
+        }
+
+        private void CollectReward()
+        {
+            _hud.BumpReward();
+            _sounds.Play(Sound.Coin, Random.Range(0.95f, 1.1f), 0.6f);
         }
 
         private void ShowDamage(RunEvent runEvent)
@@ -275,9 +303,12 @@ namespace Game.Presentation
                 _effects.ShowText(text + "!", position, 32, CriticalColor, 2.2f);
                 _effects.Strike(ToBoard(file.X, file.Y), (float)file.Width * CellSize / 2, CriticalColor);
                 _impact.Hit(5, 0.035f);
+                _sounds.Play(Sound.Critical, Random.Range(0.95f, 1.1f));
             }
             else if (runEvent.IsClick) _effects.ShowText(text, position, 22, Color.white, 1.7f);
             else _effects.ShowText(text, position, 15, AutoColor, 1.2f);
+
+            if (!runEvent.IsCritical) _sounds.Play(Sound.Hit, Random.Range(0.9f, 1.15f), runEvent.IsClick ? 1 : 0.35f);
         }
 
         private void ShowDestroyed(RunFile file, double reward)
@@ -289,6 +320,7 @@ namespace Game.Presentation
             var position = ToBoard(file.X, file.Y);
             var isBig = file.Width > 1;
             if (isBig) _impact.Hit(11, 0.06f);
+            _sounds.PlayBreak(isBig);
             var isRich = isBig || file.IsGolden;
             _effects.Burst(position, isRich ? 16 : 5, RewardColor);
             if (reward <= 0) return;
@@ -314,6 +346,7 @@ namespace Game.Presentation
         {
             if (files == 0) return; // 하나도 삼키지 못했다
             _impact.Hit(12, 0.05f);
+            _sounds.Play(Sound.BinClose);
             _effects.Burst(position, 30, RewardColor);
             if (reward <= 0) return;
 
@@ -387,6 +420,7 @@ namespace Game.Presentation
 
             var chosenId = _run.AugmentChoices[index].id;
             _run.ChooseAugment(index);
+            _sounds.Play(Sound.Augment);
             _hud.RefreshAugments(_run, _session.Data.Augments, chosenId);
             _augmentWindow.Hide();
             Cursor.visible = false;
@@ -395,12 +429,13 @@ namespace Game.Presentation
         private void FinishRun(string message)
         {
             Cursor.visible = true;
+            _sounds.Play(Sound.TimeUp);
             foreach (var layer in _skillLayers) layer.gameObject.SetActive(false); // 더는 움직이지 않으므로 숨긴다
             _result = _run.CreateResult();
             var isNewRecord = _result.Reward > _session.Profile.BestReward;
             var config = _session.Data.Config;
             _effects.ShowText(message, ToBoard(config.gridWidth / 2.0, config.gridHeight / 2.0), 64, Color.white, 2);
-            _resultWindow = new ResultWindow(_board.parent, _result, isNewRecord, Continue);
+            _resultWindow = new ResultWindow(_board.parent, _result, isNewRecord, _sounds, Continue);
             SaveAsync().Forget();
         }
 
