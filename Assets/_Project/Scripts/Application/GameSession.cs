@@ -24,7 +24,7 @@ namespace Game.Application
         public MasterData Data { get; private set; }
         public PlayerProfile Profile { get; private set; }
         public PlayerProgress Progress => Profile.Progress;
-        /// <summary>마지막으로 고른 폴더. 바로 다시 시작할 때 쓴다.</summary>
+        /// <summary>바로 시작할 폴더. 마지막으로 고른 폴더이고, 새 폴더가 열리면 그 폴더로 바뀐다.</summary>
         public string SelectedFolderId { get; private set; }
         /// <summary>이번 접속에서 판을 하나라도 끝냈는지.</summary>
         public bool HasFinishedRun { get; private set; }
@@ -65,8 +65,17 @@ namespace Game.Application
         public async UniTask<bool> BuySkillAsync(string skillId, CancellationToken ct) =>
             Accept(await _backend.BuySkillAsync(skillId, ct));
 
-        public async UniTask<bool> InstallProgramAsync(string programId, CancellationToken ct) =>
-            Accept(await _backend.InstallProgramAsync(programId, ct));
+        public async UniTask<bool> InstallProgramAsync(string programId, CancellationToken ct)
+        {
+            if (!Accept(await _backend.InstallProgramAsync(programId, ct))) return false;
+
+            foreach (var folder in Data.Folders)
+            {
+                if (folder.requiredProgram == programId) SelectedFolderId = folder.id;
+            }
+
+            return true;
+        }
 
         private async UniTask<AuthStatus> EnterAsync(UniTask<AuthStatus> authentication, CancellationToken ct)
         {
@@ -76,7 +85,11 @@ namespace Game.Application
             Data = await _masterData.LoadAsync(ct);
             SelectedFolderId = Data.Folders[0].id;
             HasFinishedRun = false;
-            return await RefreshAsync(ct) ? AuthStatus.Success : AuthStatus.NetworkError;
+            if (!await RefreshAsync(ct)) return AuthStatus.NetworkError;
+
+            // 폴더는 쉬운 순서대로 있으므로 열린 것 중 마지막이 가장 어려운 폴더다
+            foreach (var folder in Data.Folders) TrySelectFolder(folder.id);
+            return AuthStatus.Success;
         }
 
         private bool Accept(PlayerProfile profile)

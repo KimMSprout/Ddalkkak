@@ -17,10 +17,12 @@ namespace Game.Bootstrap
         private bool _useLocalMock = false;
 
         private AppServices _services;
+        private GameSounds _sounds;
 
         private void Awake()
         {
             DontDestroyOnLoad(gameObject);
+            _sounds = gameObject.AddComponent<GameSounds>();
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
@@ -52,7 +54,7 @@ namespace Game.Bootstrap
         {
             foreach (var root in scene.GetRootGameObjects())
             {
-                if (root.TryGetComponent<SceneRoot>(out var sceneRoot)) sceneRoot.Initialize(_services);
+                if (root.TryGetComponent<SceneRoot>(out var sceneRoot)) sceneRoot.Initialize(_services, _sounds);
             }
         }
     }

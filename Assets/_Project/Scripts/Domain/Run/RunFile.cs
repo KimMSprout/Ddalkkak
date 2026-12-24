@@ -5,7 +5,7 @@ namespace Game.Domain
     /// <summary>바탕화면에 놓인 파일 하나. X, Y는 중심 좌표.</summary>
     public sealed class RunFile
     {
-        internal RunFile(int id, FileKind kind, double x, double y, double width, double height, double hp, double reward)
+        internal RunFile(int id, FileKind kind, double x, double y, double width, double height, double hp, double reward, bool isGolden)
         {
             Id = id;
             Kind = kind;
@@ -16,6 +16,7 @@ namespace Game.Domain
             Hp = hp;
             MaxHp = hp;
             Reward = reward;
+            IsGolden = isGolden;
         }
 
         public int Id { get; }
@@ -25,6 +26,8 @@ namespace Game.Domain
         public double Width { get; }
         public double Height { get; }
         public double Reward { get; }
+        /// <summary>용량을 많이 주는 대용량 파일인지. 일반 파일만 될 수 있다.</summary>
+        public bool IsGolden { get; }
         public double Hp { get; internal set; }
         public double MaxHp { get; private set; }
         public bool IsInfected { get; private set; }

@@ -52,7 +52,9 @@ namespace Game.Tests
         public void Purchases_ChangeStateOnlyWhenAccepted()
         {
             Wait(_session.SignUpAsync("player", "pass", default));
-            Finish(1000);
+            var data = _session.Data;
+            var cost = data.Program("unzipper").cost + data.Program("download_manager").cost + (long)data.Config.skillBaseCost;
+            Finish(cost + 40);
 
             Assert.That(_session.TrySelectFolder("download"), Is.False);
             Assert.That(Wait(_session.InstallProgramAsync("download_manager", default)), Is.False);
@@ -62,6 +64,29 @@ namespace Game.Tests
             Assert.That(Wait(_session.BuySkillAsync("click_damage_1", default)), Is.True);
             Assert.That(_session.Progress.Storage, Is.EqualTo(40));
             Assert.That(_session.StartRun().Stats[StatId.ClickDamage], Is.EqualTo(4));
+        }
+
+        [Test]
+        public void SelectedFolder_MovesToNewlyUnlockedFolder()
+        {
+            Wait(_session.SignUpAsync("player", "pass", default));
+            Finish(1_000_000);
+            Assert.That(_session.SelectedFolderId, Is.EqualTo("desktop"));
+
+            Wait(_session.InstallProgramAsync("unzipper", default));
+            Assert.That(_session.SelectedFolderId, Is.EqualTo("desktop"));
+            Wait(_session.InstallProgramAsync("download_manager", default));
+            Assert.That(_session.SelectedFolderId, Is.EqualTo("download"));
+
+            _session.TrySelectFolder("desktop");
+            Wait(_session.InstallProgramAsync("antivirus", default));
+            Assert.That(_session.SelectedFolderId, Is.EqualTo("desktop"), "직접 고른 폴더는 새 폴더가 열릴 때까지 유지한다");
+            Wait(_session.InstallProgramAsync("admin_rights", default));
+            Assert.That(_session.SelectedFolderId, Is.EqualTo("system"));
+
+            _session.TrySelectFolder("desktop");
+            Wait(_session.SignInAsync("player", "pass", default));
+            Assert.That(_session.SelectedFolderId, Is.EqualTo("system"), "다시 로그인하면 열린 폴더 중 가장 어려운 곳");
         }
 
         private void Finish(long reward)

@@ -16,6 +16,7 @@ namespace Game.Presentation
         private const int MaxPasswordLength = 64;
 
         private GameSession _session;
+        private GameSounds _sounds;
         private TMP_InputField _id;
         private TMP_InputField _password;
         private TextMeshProUGUI _message;
@@ -23,9 +24,10 @@ namespace Game.Presentation
         private Button _signUp;
         private bool _isBusy;
 
-        public override void Initialize(AppServices services)
+        public override void Initialize(AppServices services, GameSounds sounds)
         {
             _session = services.Session;
+            _sounds = sounds;
 
             var stage = RetroUi.CreateStage(transform);
             RetroUi.Label(stage, "Ddalkkak", 64, 0, 110, 1280, 80, TextAlignmentOptions.Center, true).color = Color.white;
@@ -40,8 +42,12 @@ namespace Game.Presentation
             _signIn = RetroUi.Button(content, "로그인", 110, 164, 130, 36, () => Submit(_session.SignInAsync));
             _signUp = RetroUi.Button(content, "가입", 250, 164, 130, 36, () => Submit(_session.SignUpAsync));
             ShowHint("처음이면 아이디와 비밀번호를 정하고 가입을 누르세요.");
+            _id.onValueChanged.AddListener(_ => PlayKey());
+            _password.onValueChanged.AddListener(_ => PlayKey());
             _id.Select();
         }
+
+        private void PlayKey() => _sounds.Play(Sound.Key, UnityEngine.Random.Range(0.92f, 1.1f));
 
         private void Update()
         {
@@ -61,7 +67,10 @@ namespace Game.Presentation
             else if (_password.text.Length < MinPasswordLength)
                 ShowError($"비밀번호는 {MinPasswordLength}자 이상이어야 합니다.");
             else
+            {
+                _sounds.Play(Sound.Button); // Enter로 보낼 때도 누른 소리가 난다
                 SubmitAsync(authenticate, destroyCancellationToken).Forget();
+            }
         }
 
         private async UniTaskVoid SubmitAsync(Func<string, string, CancellationToken, UniTask<AuthStatus>> authenticate, CancellationToken ct)
@@ -74,6 +83,7 @@ namespace Game.Presentation
             switch (status)
             {
                 case AuthStatus.Success:
+                    _sounds.Play(Sound.Installed);
                     SceneManager.LoadScene(SceneNames.Lobby);
                     break;
                 case AuthStatus.IdTaken:
@@ -103,6 +113,7 @@ namespace Game.Presentation
 
         private void ShowError(string text)
         {
+            _sounds.Play(Sound.Denied);
             _message.color = RetroUi.AlertColor;
             _message.text = text;
         }

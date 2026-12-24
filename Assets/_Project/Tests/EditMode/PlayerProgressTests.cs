@@ -28,7 +28,8 @@ namespace Game.Tests
         [Test]
         public void InstallProgram_FollowsOrderAndUnlocksFolder()
         {
-            var progress = new PlayerProgress(1000, Array.Empty<string>(), Array.Empty<string>());
+            var cost = _data.Program("unzipper").cost + _data.Program("download_manager").cost;
+            var progress = new PlayerProgress(cost + 50, Array.Empty<string>(), Array.Empty<string>());
             var download = _data.Folder("download");
 
             Assert.That(progress.TryInstallProgram(_data, "download_manager"), Is.False);

@@ -11,14 +11,22 @@ namespace Game.Domain
         ClickRamp,
         AutoDamage,
         AutoInterval,
-        AutoRadius,
+        AutoRadius, // 클릭도 같은 반경을 쓴다. DB에 저장된 이름이라 그대로 둔다
         HelperCursors,
         RunSeconds,
         ClockSpawnRate,
         ClockSeconds,
         LevelUpSeconds,
         ChainDamageRatio,
-        PopupBonus
+        PopupBonus,
+        DogBiteRate, // 길잡이 강아지가 1초에 무는 횟수. 0이면 강아지가 없다
+        StaticChance,
+        GoldenFileChance,
+        BlueScreenDamage, // 아래 세 피해는 클릭 피해와 자동 피해의 합에 곱하는 배율. 0이면 스킬이 없다
+        BinDamage,
+        DefragDamage,
+        CardChance, // 치명타가 났을 때 카드가 쏟아질 확률
+        MineChance // 부서진 파일이 지뢰를 남길 확률
     }
 
     public enum StatOp

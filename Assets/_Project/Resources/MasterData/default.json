@@ -30,6 +30,31 @@
     "rampPerClick": 0.02,
     "rampMax": 0.4,
     "rampResetSeconds": 0.5,
+    "dogSpeed": 6,
+    "dogBiteRange": 0.5,
+    "dogDamageRatio": 1.5,
+    "staticTargets": 3,
+    "staticRange": 4,
+    "staticDamageRatio": 0.6,
+    "goldenRewardRatio": 5,
+    "blueScreenFiles": 100,
+    "blueScreenMinTargets": 3,
+    "cardCount": 3,
+    "cardMax": 9,
+    "cardRadius": 0.5,
+    "cardGravity": 16,
+    "cardBounce": 0.85,
+    "cardDamageRatio": 1,
+    "binInterval": 12,
+    "binRange": 5,
+    "binTargets": 10,
+    "mineMax": 8,
+    "mineFuseSeconds": 0.7,
+    "mineRadius": 1.5,
+    "mineDamageRatio": 1.5,
+    "defragInterval": 10,
+    "defragSeconds": 1.2,
+    "defragHeight": 3,
     "skillBaseCost": 10,
     "skillCostGrowth": 1.5
   },
@@ -132,7 +157,7 @@
     {
       "id": "download",
       "displayName": "다운로드",
-      "hpMultiplier": 4,
+      "hpMultiplier": 8,
       "rewardMultiplier": 5,
       "spawnInterval": 0.4,
       "requiredProgram": "download_manager",
@@ -230,7 +255,7 @@
     {
       "id": "big_pointer",
       "displayName": "큰 포인터",
-      "description": "자동 피해 반경 +25%",
+      "description": "피해 반경 +25%",
       "stat": "AutoRadius",
       "op": "Percent",
       "value": 0.25
@@ -364,10 +389,10 @@
       "links": [
         "click_damage_2"
       ],
-      "displayName": "클릭 피해 ×2",
+      "displayName": "클릭 피해 ×1.5",
       "stat": "ClickDamage",
       "op": "Multiply",
-      "value": 2,
+      "value": 1.5,
       "costMultiplier": 1
     },
     {
@@ -392,10 +417,10 @@
       "links": [
         "click_damage_3"
       ],
-      "displayName": "클릭 피해 ×2.5",
+      "displayName": "클릭 피해 ×1.75",
       "stat": "ClickDamage",
       "op": "Multiply",
-      "value": 2.5,
+      "value": 1.75,
       "costMultiplier": 1
     },
     {
@@ -422,10 +447,10 @@
         "crit_power_2",
         "double_click"
       ],
-      "displayName": "클릭 피해 ×4",
+      "displayName": "클릭 피해 ×2.5",
       "stat": "ClickDamage",
       "op": "Multiply",
-      "value": 4,
+      "value": 2.5,
       "costMultiplier": 1
     },
     {
@@ -450,7 +475,7 @@
       "links": [
         "auto_damage_1"
       ],
-      "displayName": "자동 반경 +15%",
+      "displayName": "피해 반경 +15%",
       "stat": "AutoRadius",
       "op": "Percent",
       "value": 0.15,
@@ -479,7 +504,7 @@
         "auto_radius_1",
         "crit_power_1"
       ],
-      "displayName": "자동 반경 +15%",
+      "displayName": "피해 반경 +15%",
       "stat": "AutoRadius",
       "op": "Percent",
       "value": 0.15,
@@ -508,10 +533,10 @@
       "links": [
         "auto_damage_2"
       ],
-      "displayName": "자동 피해 ×2",
+      "displayName": "자동 피해 ×1.5",
       "stat": "AutoDamage",
       "op": "Multiply",
-      "value": 2,
+      "value": 1.5,
       "costMultiplier": 1
     },
     {
@@ -538,10 +563,10 @@
         "helper_1",
         "auto_boost_1"
       ],
-      "displayName": "자동 피해 ×2.5",
+      "displayName": "자동 피해 ×1.75",
       "stat": "AutoDamage",
       "op": "Multiply",
-      "value": 2.5,
+      "value": 1.75,
       "costMultiplier": 1
     },
     {
@@ -567,10 +592,10 @@
         "auto_speed_1",
         "auto_boost_2"
       ],
-      "displayName": "자동 피해 ×4",
+      "displayName": "자동 피해 ×2.5",
       "stat": "AutoDamage",
       "op": "Multiply",
-      "value": 4,
+      "value": 2.5,
       "costMultiplier": 1
     },
     {
@@ -717,6 +742,233 @@
       "op": "Add",
       "value": 10,
       "costMultiplier": 1
+    },
+    {
+      "id": "dog_1",
+      "branch": "System",
+      "x": 0,
+      "y": -2,
+      "links": [
+        "start"
+      ],
+      "displayName": "길잡이 강아지: 돌아다니며 가까운 파일을 물어뜯음",
+      "stat": "DogBiteRate",
+      "op": "Add",
+      "value": 1,
+      "costMultiplier": 5
+    },
+    {
+      "id": "golden_1",
+      "branch": "System",
+      "x": -1,
+      "y": -3,
+      "links": [
+        "dog_1"
+      ],
+      "displayName": "대용량 파일: 3% 확률로 용량을 5배 주는 금색 파일 등장",
+      "stat": "GoldenFileChance",
+      "op": "Add",
+      "value": 0.03,
+      "costMultiplier": 5
+    },
+    {
+      "id": "static_1",
+      "branch": "System",
+      "x": 1,
+      "y": -3,
+      "links": [
+        "dog_1"
+      ],
+      "displayName": "정전기: 클릭하면 20% 확률로 가까운 파일 3개에 전기가 튐",
+      "stat": "StaticChance",
+      "op": "Add",
+      "value": 0.2,
+      "costMultiplier": 5
+    },
+    {
+      "id": "dog_2",
+      "branch": "System",
+      "x": 0,
+      "y": -4,
+      "links": [
+        "golden_1",
+        "static_1"
+      ],
+      "displayName": "강아지가 무는 속도 +60%",
+      "stat": "DogBiteRate",
+      "op": "Percent",
+      "value": 0.6,
+      "costMultiplier": 5
+    },
+    {
+      "id": "golden_2",
+      "branch": "System",
+      "x": -2,
+      "y": -4,
+      "links": [
+        "golden_1"
+      ],
+      "displayName": "대용량 파일 확률 +3%p",
+      "stat": "GoldenFileChance",
+      "op": "Add",
+      "value": 0.03,
+      "costMultiplier": 5
+    },
+    {
+      "id": "static_2",
+      "branch": "System",
+      "x": 2,
+      "y": -4,
+      "links": [
+        "static_1"
+      ],
+      "displayName": "정전기 확률 +15%p",
+      "stat": "StaticChance",
+      "op": "Add",
+      "value": 0.15,
+      "costMultiplier": 5
+    },
+    {
+      "id": "card_1",
+      "branch": "Crash",
+      "x": -3,
+      "y": 5,
+      "links": [
+        "crit_power_2"
+      ],
+      "displayName": "카드 폭포: 치명타가 나면 20% 확률로 카드가 튀어 나감",
+      "stat": "CardChance",
+      "op": "Add",
+      "value": 0.2,
+      "costMultiplier": 10
+    },
+    {
+      "id": "card_2",
+      "branch": "Crash",
+      "x": -4,
+      "y": 4,
+      "links": [
+        "card_1"
+      ],
+      "displayName": "카드 폭포 확률 +15%p",
+      "stat": "CardChance",
+      "op": "Add",
+      "value": 0.15,
+      "costMultiplier": 10
+    },
+    {
+      "id": "mine_1",
+      "branch": "Crash",
+      "x": -4,
+      "y": 2,
+      "links": [
+        "auto_radius_2"
+      ],
+      "displayName": "지뢰 찾기: 부순 파일이 10% 확률로 지뢰를 남김",
+      "stat": "MineChance",
+      "op": "Add",
+      "value": 0.1,
+      "costMultiplier": 10
+    },
+    {
+      "id": "mine_2",
+      "branch": "Crash",
+      "x": -5,
+      "y": 3,
+      "links": [
+        "mine_1",
+        "card_2"
+      ],
+      "displayName": "지뢰가 남을 확률 +10%p",
+      "stat": "MineChance",
+      "op": "Add",
+      "value": 0.1,
+      "costMultiplier": 10
+    },
+    {
+      "id": "bin_1",
+      "branch": "Crash",
+      "x": 4,
+      "y": 2,
+      "links": [
+        "clock_power_1"
+      ],
+      "displayName": "휴지통 블랙홀: 12초마다 휴지통이 몰려 있는 파일을 삼킴",
+      "stat": "BinDamage",
+      "op": "Add",
+      "value": 4,
+      "costMultiplier": 10
+    },
+    {
+      "id": "bin_2",
+      "branch": "Crash",
+      "x": 5,
+      "y": 3,
+      "links": [
+        "bin_1",
+        "defrag_2"
+      ],
+      "displayName": "휴지통 블랙홀 피해 증가",
+      "stat": "BinDamage",
+      "op": "Add",
+      "value": 4,
+      "costMultiplier": 10
+    },
+    {
+      "id": "defrag_1",
+      "branch": "Crash",
+      "x": 3,
+      "y": 5,
+      "links": [
+        "double_click"
+      ],
+      "displayName": "디스크 조각 모음: 10초마다 막대가 화면을 훑고 지나감",
+      "stat": "DefragDamage",
+      "op": "Add",
+      "value": 2,
+      "costMultiplier": 10
+    },
+    {
+      "id": "defrag_2",
+      "branch": "Crash",
+      "x": 4,
+      "y": 4,
+      "links": [
+        "defrag_1"
+      ],
+      "displayName": "디스크 조각 모음 피해 증가",
+      "stat": "DefragDamage",
+      "op": "Add",
+      "value": 2,
+      "costMultiplier": 10
+    },
+    {
+      "id": "blue_1",
+      "branch": "Crash",
+      "x": -1,
+      "y": -5,
+      "links": [
+        "dog_2"
+      ],
+      "displayName": "블루 스크린: 파일을 100개 부술 때마다 모든 파일에 큰 피해",
+      "stat": "BlueScreenDamage",
+      "op": "Add",
+      "value": 5,
+      "costMultiplier": 10
+    },
+    {
+      "id": "blue_2",
+      "branch": "Crash",
+      "x": 1,
+      "y": -5,
+      "links": [
+        "blue_1"
+      ],
+      "displayName": "블루 스크린 피해 증가",
+      "stat": "BlueScreenDamage",
+      "op": "Add",
+      "value": 5,
+      "costMultiplier": 10
     }
   ],
   "programs": [
@@ -731,21 +983,21 @@
       "id": "download_manager",
       "displayName": "다운로드 관리자",
       "order": 2,
-      "cost": 800,
+      "cost": 500,
       "description": "다운로드 폴더가 열립니다. 더 단단하고 보상이 큽니다."
     },
     {
       "id": "antivirus",
       "displayName": "백신",
       "order": 3,
-      "cost": 4000,
+      "cost": 8000,
       "description": "바이러스를 찾아냅니다. 보상이 크지만 방치하면 옆 파일을 감염시킵니다."
     },
     {
       "id": "admin_rights",
       "displayName": "관리자 권한",
       "order": 4,
-      "cost": 20000,
+      "cost": 30000,
       "description": "시스템 폴더가 열립니다. 가장 단단하고 보상도 가장 큽니다."
     },
     {
