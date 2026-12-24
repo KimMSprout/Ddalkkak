@@ -67,7 +67,9 @@ namespace Game.Domain
         FileDestroyed,
         FileInfected,
         TimeExtended,
-        LevelUp
+        LevelUp,
+        DogBit, // File은 강아지가 문 파일
+        StaticArced // File은 전기가 튄 파일. 튄 순서대로 나온다
     }
 
     /// <summary>화면 연출용 기록. 시뮬레이션 결과에는 영향을 주지 않는다.</summary>

@@ -30,6 +30,13 @@
     "rampPerClick": 0.02,
     "rampMax": 0.4,
     "rampResetSeconds": 0.5,
+    "dogSpeed": 6,
+    "dogBiteRange": 0.5,
+    "dogDamageRatio": 1.5,
+    "staticTargets": 3,
+    "staticRange": 4,
+    "staticDamageRatio": 0.6,
+    "goldenRewardRatio": 5,
     "skillBaseCost": 10,
     "skillCostGrowth": 1.5
   },
@@ -717,6 +724,91 @@
       "op": "Add",
       "value": 10,
       "costMultiplier": 1
+    },
+    {
+      "id": "dog_1",
+      "branch": "System",
+      "x": 0,
+      "y": -2,
+      "links": [
+        "start"
+      ],
+      "displayName": "길잡이 강아지: 돌아다니며 가까운 파일을 물어뜯음",
+      "stat": "DogBiteRate",
+      "op": "Add",
+      "value": 1,
+      "costMultiplier": 5
+    },
+    {
+      "id": "golden_1",
+      "branch": "System",
+      "x": -1,
+      "y": -3,
+      "links": [
+        "dog_1"
+      ],
+      "displayName": "대용량 파일: 3% 확률로 용량을 5배 주는 금색 파일 등장",
+      "stat": "GoldenFileChance",
+      "op": "Add",
+      "value": 0.03,
+      "costMultiplier": 5
+    },
+    {
+      "id": "static_1",
+      "branch": "System",
+      "x": 1,
+      "y": -3,
+      "links": [
+        "dog_1"
+      ],
+      "displayName": "정전기: 클릭하면 20% 확률로 가까운 파일 3개에 전기가 튐",
+      "stat": "StaticChance",
+      "op": "Add",
+      "value": 0.2,
+      "costMultiplier": 5
+    },
+    {
+      "id": "dog_2",
+      "branch": "System",
+      "x": 0,
+      "y": -4,
+      "links": [
+        "golden_1",
+        "static_1"
+      ],
+      "displayName": "강아지가 무는 속도 +60%",
+      "stat": "DogBiteRate",
+      "op": "Percent",
+      "value": 0.6,
+      "costMultiplier": 5
+    },
+    {
+      "id": "golden_2",
+      "branch": "System",
+      "x": -2,
+      "y": -4,
+      "links": [
+        "golden_1"
+      ],
+      "displayName": "대용량 파일 확률 +3%p",
+      "stat": "GoldenFileChance",
+      "op": "Add",
+      "value": 0.03,
+      "costMultiplier": 5
+    },
+    {
+      "id": "static_2",
+      "branch": "System",
+      "x": 2,
+      "y": -4,
+      "links": [
+        "static_1"
+      ],
+      "displayName": "정전기 확률 +15%p",
+      "stat": "StaticChance",
+      "op": "Add",
+      "value": 0.15,
+      "costMultiplier": 5
     }
   ],
   "programs": [

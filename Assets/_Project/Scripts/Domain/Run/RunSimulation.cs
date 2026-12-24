@@ -23,6 +23,8 @@ namespace Game.Domain
 
         private double _spawnTimer;
         private double _autoTimer;
+        private double _biteTimer;
+        private RunFile _dogTarget;
         private double _reward;
         private int _clickStreak;
         private double _sinceLastClick;
@@ -40,6 +42,8 @@ namespace Game.Domain
             RemainingSeconds = Stats[StatId.RunSeconds];
             CursorX = _config.gridWidth / 2.0;
             CursorY = _config.gridHeight / 2.0;
+            DogX = CursorX;
+            DogY = CursorY;
 
             for (var i = 0; i < _config.maxFiles; i++) AddFile(_spawner.SpawnRandom());
         }
@@ -62,6 +66,9 @@ namespace Game.Domain
         public long Reward => (long)Math.Round(_reward);
         public double CursorX { get; private set; }
         public double CursorY { get; private set; }
+        public bool HasDog => Stats[StatId.DogBiteRate] > 0;
+        public double DogX { get; private set; }
+        public double DogY { get; private set; }
         public int HelperCount => (int)Stats[StatId.HelperCursors];
 
         public void Step(RunInput input)
@@ -77,6 +84,7 @@ namespace Game.Domain
             UpdateSpawning();
             UpdateViruses();
             UpdateAutoDamage();
+            UpdateDog();
             UpdateClick(input.Click);
             _files.RemoveAll(file => !file.IsAlive);
             UpdateLevel();
@@ -195,6 +203,53 @@ namespace Game.Domain
             }
         }
 
+        /// <summary>강아지는 가장 가까운 파일 옆으로 걸어가서 부서질 때까지 문다.</summary>
+        private void UpdateDog()
+        {
+            if (!HasDog) return;
+
+            _biteTimer += TickSeconds;
+            if (_dogTarget == null || !_dogTarget.IsAlive) _dogTarget = FindNearestToDog();
+            if (_dogTarget == null) return;
+
+            var dx = _dogTarget.X - DogX;
+            var dy = _dogTarget.Y - DogY;
+            var gap = Math.Sqrt(dx * dx + dy * dy) - _dogTarget.Width / 2 - _config.dogBiteRange;
+            if (gap > 0.001) // 0과 비교하면 도착하고도 계산 오차 때문에 물지 못할 수 있다
+            {
+                var step = Math.Min(gap, _config.dogSpeed * TickSeconds) / Math.Sqrt(dx * dx + dy * dy);
+                DogX += dx * step;
+                DogY += dy * step;
+                return;
+            }
+
+            if (_biteTimer < 1 / Stats[StatId.DogBiteRate]) return;
+
+            _biteTimer = 0;
+            // 클릭과 자동 중 어느 쪽을 키웠든 함께 세지도록 둘을 더한다
+            var damage = (Stats[StatId.ClickDamage] + Stats[StatId.AutoDamage]) * _config.dogDamageRatio;
+            _events.Add(new RunEvent(RunEventType.DogBit, _dogTarget, damage));
+            Damage(_dogTarget, damage, 0);
+        }
+
+        private RunFile FindNearestToDog()
+        {
+            RunFile nearest = null;
+            var nearestDistance = double.MaxValue;
+            foreach (var file in _files)
+            {
+                // 단단한 팝업에 붙으면 한자리에 오래 묶이므로 건너뛴다
+                if (!file.IsAlive || file.ClickOnly || file.Kind == FileKind.Popup) continue;
+
+                var distance = (file.X - DogX) * (file.X - DogX) + (file.Y - DogY) * (file.Y - DogY);
+                if (distance >= nearestDistance) continue;
+                nearest = file;
+                nearestDistance = distance;
+            }
+
+            return nearest;
+        }
+
         private void UpdateClick(bool click)
         {
             _sinceLastClick += TickSeconds;
@@ -212,6 +267,44 @@ namespace Game.Domain
             foreach (var target in targets)
             {
                 for (var i = 0; i < hits && target.IsAlive; i++) HitByClick(target);
+            }
+
+            var staticChance = Stats[StatId.StaticChance];
+            if (staticChance > 0 && _random.NextDouble() < staticChance) ArcStatic(targets);
+        }
+
+        /// <summary>커서에서 시작해 가장 가까운 파일로 차례차례 전기가 튄다. 클릭으로 이미 맞은 파일은 건너뛴다.</summary>
+        private void ArcStatic(List<RunFile> clicked)
+        {
+            var arced = new List<RunFile>();
+            var x = CursorX;
+            var y = CursorY;
+            while (arced.Count < _config.staticTargets)
+            {
+                RunFile nearest = null;
+                var nearestDistance = _config.staticRange * _config.staticRange;
+                foreach (var file in _files)
+                {
+                    if (!file.IsAlive || file.ClickOnly || clicked.Contains(file) || arced.Contains(file)) continue;
+
+                    var distance = (file.X - x) * (file.X - x) + (file.Y - y) * (file.Y - y);
+                    if (distance > nearestDistance) continue;
+                    nearest = file;
+                    nearestDistance = distance;
+                }
+
+                if (nearest == null) break;
+                arced.Add(nearest);
+                x = nearest.X;
+                y = nearest.Y;
+            }
+
+            var damage = Stats[StatId.ClickDamage] * _config.staticDamageRatio;
+            foreach (var file in arced)
+            {
+                if (!file.IsAlive) continue; // 앞의 파일이 부서지며 연쇄 삭제로 먼저 부서졌다
+                _events.Add(new RunEvent(RunEventType.StaticArced, file, damage));
+                Damage(file, damage, 0);
             }
         }
 

@@ -25,6 +25,7 @@ namespace Game.Presentation
         };
 
         private static readonly string[] Ads = { "100만 번째 방문자!\n지금 클릭하세요", "PC가 느린가요?\n무료 검사", "축하합니다!\n경품 당첨" };
+        private static readonly Color GoldenColor = new Color32(255, 225, 90, 255);
         private static readonly Color InfectedColor = new Color32(130, 230, 110, 255);
 
         private readonly RectTransform _root;
@@ -183,6 +184,7 @@ namespace Game.Presentation
         {
             var name = file.Kind switch
             {
+                FileKind.Normal when file.IsGolden => "대용량.iso",
                 FileKind.Normal => Pick(NormalNames, file.Id),
                 FileKind.Clock => "시계",
                 FileKind.Video => "직캠_4K.mp4",
@@ -199,6 +201,7 @@ namespace Game.Presentation
             Place(_flash.rectTransform, (width - size) / 2, 0, size, size);
             Place(_label.rectTransform, -12, height - 14, width + 24, 16);
             _label.text = name;
+            _label.color = file.IsGolden ? GoldenColor : Color.white;
         }
 
         private void BindPopup(RunFile file, float width, float height)

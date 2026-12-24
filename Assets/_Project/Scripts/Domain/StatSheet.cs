@@ -18,7 +18,10 @@ namespace Game.Domain
         ClockSeconds,
         LevelUpSeconds,
         ChainDamageRatio,
-        PopupBonus
+        PopupBonus,
+        DogBiteRate, // 길잡이 강아지가 1초에 무는 횟수. 0이면 강아지가 없다
+        StaticChance,
+        GoldenFileChance
     }
 
     public enum StatOp

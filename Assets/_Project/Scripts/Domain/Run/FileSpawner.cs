@@ -14,6 +14,7 @@ namespace Game.Domain
         private readonly List<(FileKind Kind, double Weight)> _table = new List<(FileKind, double)>();
         private readonly bool[,] _occupied;
         private readonly double _totalWeight;
+        private readonly double _goldenChance;
         private int _nextId;
         private int _popupCount;
 
@@ -22,6 +23,7 @@ namespace Game.Domain
             _data = data;
             _folder = data.Folder(setup.FolderId);
             _random = random;
+            _goldenChance = setup.Stats[StatId.GoldenFileChance];
             _occupied = new bool[data.Config.gridWidth, data.Config.gridHeight];
 
             var programs = new HashSet<string>(setup.Programs);
@@ -145,7 +147,9 @@ namespace Game.Domain
         {
             var hp = _data.Config.baseFileHp * type.hp * _folder.hpMultiplier;
             var reward = _data.Config.baseFileReward * type.reward * _folder.rewardMultiplier;
-            return new RunFile(_nextId++, kind, x, y, width, height, hp, reward);
+            var isGolden = kind == FileKind.Normal && _goldenChance > 0 && _random.NextDouble() < _goldenChance;
+            if (isGolden) reward *= _data.Config.goldenRewardRatio;
+            return new RunFile(_nextId++, kind, x, y, width, height, hp, reward, isGolden);
         }
     }
 }

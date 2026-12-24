@@ -40,6 +40,8 @@ namespace Game.Presentation
         private readonly RunImpact _impact = new RunImpact();
         private RectTransform[] _shakenLayers;
         private RunEffects _effects;
+        private StaticArcs _arcs;
+        private RunDog _dog; // 강아지 스킬을 찍지 않았으면 null
         private RewardChips _chips;
         private AugmentWindow _augmentWindow;
         private QuitWindow _quitWindow;
@@ -62,10 +64,13 @@ namespace Game.Presentation
             _board = RetroUi.Rect(stage, "Board", BoardX, BoardY, config.gridWidth * CellSize, config.gridHeight * CellSize);
             _iconLayer = CreateLayer("Icons");
             _popupLayer = CreateLayer("Popups");
+            if (_run.HasDog) _dog = new RunDog(CreateLayer("Dog"), ToBoard(_run.DogX, _run.DogY));
             var areaLayer = CreateLayer("DamageArea");
+            var arcLayer = CreateLayer("StaticArcs");
+            _arcs = new StaticArcs(arcLayer);
             var effectLayer = CreateLayer("Effects");
             _effects = new RunEffects(effectLayer);
-            _shakenLayers = new[] { _iconLayer, _popupLayer, effectLayer }; // 커서와 범위 원은 조준에 쓰므로 흔들지 않는다
+            _shakenLayers = new[] { _iconLayer, _popupLayer, arcLayer, effectLayer }; // 커서와 범위 원은 조준에 쓰므로 흔들지 않는다
             _cursorLayer = CreateLayer("Cursors");
             _cursor = new RunCursor(areaLayer, _cursorLayer);
 
@@ -92,6 +97,8 @@ namespace Game.Presentation
             if (!_impact.IsStopped)
             {
                 _effects.Update(Time.deltaTime);
+                _arcs.Update(Time.deltaTime);
+                _dog?.Update(Time.deltaTime, ToBoard(_run.DogX, _run.DogY));
                 foreach (var view in _views.Values) view.Animate(Time.deltaTime);
                 AnimateDying();
                 _chips.Update(Time.deltaTime, _hud.RewardPosition);
@@ -181,6 +188,7 @@ namespace Game.Presentation
 
         private void ShowEvents()
         {
+            var arcStart = ToBoard(_run.CursorX, _run.CursorY);
             foreach (var runEvent in _run.Events)
             {
                 var file = runEvent.File;
@@ -201,6 +209,13 @@ namespace Game.Presentation
                         break;
                     case RunEventType.FileDestroyed:
                         ShowDestroyed(file, runEvent.Value);
+                        break;
+                    case RunEventType.DogBit:
+                        _dog?.Bite(ToBoard(file.X, file.Y));
+                        break;
+                    case RunEventType.StaticArced:
+                        _arcs.Show(arcStart, ToBoard(file.X, file.Y));
+                        arcStart = ToBoard(file.X, file.Y);
                         break;
                     case RunEventType.LevelUp:
                         _hud.ShowLevelUp();
@@ -237,11 +252,12 @@ namespace Game.Presentation
             var position = ToBoard(file.X, file.Y);
             var isBig = file.Width > 1;
             if (isBig) _impact.Hit(11, 0.06f);
-            _effects.Burst(position, isBig ? 16 : 5, RewardColor);
+            var isRich = isBig || file.IsGolden;
+            _effects.Burst(position, isRich ? 16 : 5, RewardColor);
             if (reward <= 0) return;
 
-            _chips.Launch(_board.anchoredPosition + position, reward, isBig ? 8 : 2);
-            _effects.ShowText("+" + RetroUi.Megabytes((long)System.Math.Round(reward)), position + Vector2.down * (isBig ? 16 : 8), isBig ? 30 : 18, RewardColor, 1.2f);
+            _chips.Launch(_board.anchoredPosition + position, reward, isRich ? 8 : 2);
+            _effects.ShowText("+" + RetroUi.Megabytes((long)System.Math.Round(reward)), position + Vector2.down * (isBig ? 16 : 8), isRich ? 30 : 18, RewardColor, 1.2f);
         }
 
         private void AnimateDying()

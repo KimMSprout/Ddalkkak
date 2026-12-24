@@ -48,6 +48,13 @@ namespace Game.Domain
         public double rampPerClick;
         public double rampMax;
         public double rampResetSeconds;
+        public double dogSpeed;
+        public double dogBiteRange;
+        public double dogDamageRatio;
+        public int staticTargets;
+        public double staticRange;
+        public double staticDamageRatio;
+        public double goldenRewardRatio;
         public double skillBaseCost;
         public double skillCostGrowth;
     }
