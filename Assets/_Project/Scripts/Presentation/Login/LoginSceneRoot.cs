@@ -28,9 +28,10 @@ namespace Game.Presentation
         {
             _session = services.Session;
             _sounds = sounds;
+            _sounds.PlayMusic(Music.Main);
 
             var stage = RetroUi.CreateStage(transform);
-            RetroUi.Label(stage, "Ddalkkak", 64, 0, 110, 1280, 80, TextAlignmentOptions.Center, true).color = Color.white;
+            RetroUi.Label(stage, "딸깍", 120, 0, 60, 1280, 150, TextAlignmentOptions.Center, true).color = Color.white;
 
             var content = RetroUi.Window(stage, "사용자 로그온", 430, 230, 420, 260);
             RetroUi.Label(content, "아이디", 16, 16, 22, 90, 36);

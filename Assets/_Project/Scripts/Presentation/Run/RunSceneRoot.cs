@@ -103,6 +103,7 @@ namespace Game.Presentation
             ShowEvents();
             Render(_run.CursorX, _run.CursorY);
             _sounds.Play(Sound.RunStart);
+            _sounds.PlayMusic(Music.Folder);
             Cursor.visible = false;
         }
 
