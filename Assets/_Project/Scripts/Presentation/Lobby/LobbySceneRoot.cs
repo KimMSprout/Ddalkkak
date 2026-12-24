@@ -48,6 +48,7 @@ namespace Game.Presentation
         {
             _session = services.Session;
             _sounds = sounds;
+            _sounds.PlayMusic(Music.Main);
             _stage = RetroUi.CreateStage(transform);
 
             CreateIcon("lobby_control_panel", "제어판\n(스킬트리)", 0, ShowSkillTree);

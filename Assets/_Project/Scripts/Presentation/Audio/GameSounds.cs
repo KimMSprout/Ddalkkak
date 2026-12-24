@@ -22,6 +22,7 @@ namespace Game.Presentation
         private static readonly int[] ChainSemitones = { 0, 2, 4, 7, 9, 12, 14, 16 };
 
         private readonly Dictionary<Sound, AudioClip> _clips = new Dictionary<Sound, AudioClip>();
+        private readonly Dictionary<Music, AudioClip> _tracks = new Dictionary<Music, AudioClip>();
         private readonly Dictionary<Sound, float> _playedAt = new Dictionary<Sound, float>();
         private readonly List<AudioSource> _voices = new List<AudioSource>();
         private AudioSource _music;
@@ -41,6 +42,13 @@ namespace Game.Presentation
                 else _clips.Add(sound, clip);
             }
 
+            foreach (Music music in Enum.GetValues(typeof(Music)))
+            {
+                var clip = Resources.Load<AudioClip>("Audio/Music" + music);
+                if (clip == null) Debug.LogError($"배경음악이 없습니다: Resources/Audio/Music{music}");
+                else _tracks.Add(music, clip);
+            }
+
             for (var i = 0; i < VoiceCount; i++)
             {
                 var voice = gameObject.AddComponent<AudioSource>();
@@ -50,7 +58,6 @@ namespace Game.Presentation
 
             _music = gameObject.AddComponent<AudioSource>();
             _music.playOnAwake = false;
-            _music.clip = Resources.Load<AudioClip>("Audio/Music");
             _music.loop = true;
             _music.volume = MusicVolume;
             _music.priority = 0; // 효과음이 몰려도 음악이 끊기지 않게 한다
@@ -77,6 +84,14 @@ namespace Game.Presentation
             PlayerPrefs.SetInt(MutedKey, IsMuted ? 1 : 0);
             PlayerPrefs.Save();
             Play(Sound.Button); // 다시 켰을 때 소리가 나는지 바로 알 수 있게 한다
+        }
+
+        /// <summary>배경음악을 바꾼다. 이미 나오는 곡이면 끊지 않고 이어 간다.</summary>
+        public void PlayMusic(Music music)
+        {
+            if (!_tracks.TryGetValue(music, out var clip) || _music.clip == clip) return;
+            _music.clip = clip;
+            if (!IsMuted) _music.Play();
         }
 
         public void Play(Sound sound, float pitch = 1, float volume = 1)
@@ -109,7 +124,7 @@ namespace Game.Presentation
             IsMuted = muted;
             if (!muted)
             {
-                _music.Play();
+                if (_music.clip != null) _music.Play();
                 return;
             }
 

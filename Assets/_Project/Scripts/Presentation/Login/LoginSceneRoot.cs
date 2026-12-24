@@ -28,6 +28,7 @@ namespace Game.Presentation
         {
             _session = services.Session;
             _sounds = sounds;
+            _sounds.PlayMusic(Music.Main);
 
             var stage = RetroUi.CreateStage(transform);
             RetroUi.Label(stage, "딸깍", 120, 0, 60, 1280, 150, TextAlignmentOptions.Center, true).color = Color.white;
