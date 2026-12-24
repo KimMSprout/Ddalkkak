@@ -69,7 +69,11 @@ namespace Game.Domain
         TimeExtended,
         LevelUp,
         DogBit, // File은 강아지가 문 파일
-        StaticArced // File은 전기가 튄 파일. 튄 순서대로 나온다
+        StaticArced, // File은 전기가 튄 파일. 튄 순서대로 나온다
+        BlueScreen, // Value는 응답하지 않는 파일 수. 파일은 다음 틱에 부서진다
+        BinOpened, // X, Y에 휴지통이 열렸다. 뒤이어 삼킨 파일이 나온다
+        BinSwallowed, // File은 휴지통이 삼킨 파일
+        MineExploded // Value는 폭발에 맞은 파일 수
     }
 
     /// <summary>화면 연출용 기록. 시뮬레이션 결과에는 영향을 주지 않는다.</summary>
@@ -82,10 +86,21 @@ namespace Game.Domain
             Value = value;
             IsCritical = isCritical;
             IsClick = isClick;
+            X = file?.X ?? 0;
+            Y = file?.Y ?? 0;
+        }
+
+        /// <summary>파일이 아니라 장소에서 일어난 일.</summary>
+        public RunEvent(RunEventType type, double x, double y, double value) : this(type, null, value)
+        {
+            X = x;
+            Y = y;
         }
 
         public RunEventType Type { get; }
-        public RunFile File { get; } // TimeExtended, LevelUp에서는 null
+        public RunFile File { get; } // 파일에 일어난 일이 아니면 null
+        public double X { get; }
+        public double Y { get; }
         public double Value { get; } // 피해량, 얻은 용량, 늘어난 초, 도달한 레벨
         public bool IsCritical { get; }
         public bool IsClick { get; } // 직접 클릭으로 준 피해인지

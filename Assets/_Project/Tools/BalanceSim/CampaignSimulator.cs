@@ -81,8 +81,8 @@ namespace Game.BalanceSim
         private static void Shop(MasterData data, PlayerProgress progress, BotKind bot, CampaignResult result, int run)
         {
             var branches = bot == BotKind.Click
-                ? new[] { "Click", "System", "Time", "Auto" }
-                : new[] { "Auto", "System", "Time", "Click" };
+                ? new[] { "Click", "System", "Crash", "Time", "Auto" }
+                : new[] { "Auto", "System", "Crash", "Time", "Click" };
 
             while (true)
             {

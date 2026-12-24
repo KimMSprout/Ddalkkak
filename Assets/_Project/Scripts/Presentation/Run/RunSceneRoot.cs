@@ -42,6 +42,12 @@ namespace Game.Presentation
         private RunEffects _effects;
         private StaticArcs _arcs;
         private RunDog _dog; // 강아지 스킬을 찍지 않았으면 null
+        private BlueScreenView _blueScreen;
+        private CardCascadeView _cards;
+        private RecycleBinView _bin;
+        private MineFieldView _mines;
+        private DefragView _defrag;
+        private RectTransform[] _skillLayers;
         private RewardChips _chips;
         private AugmentWindow _augmentWindow;
         private QuitWindow _quitWindow;
@@ -64,19 +70,29 @@ namespace Game.Presentation
             _board = RetroUi.Rect(stage, "Board", BoardX, BoardY, config.gridWidth * CellSize, config.gridHeight * CellSize);
             _iconLayer = CreateLayer("Icons");
             _popupLayer = CreateLayer("Popups");
+            var defragLayer = CreateLayer("Defrag");
+            var mineLayer = CreateLayer("Mines");
             if (_run.HasDog) _dog = new RunDog(CreateLayer("Dog"), ToBoard(_run.DogX, _run.DogY));
             var areaLayer = CreateLayer("DamageArea");
+            var cardLayer = CreateLayer("Cards");
+            var binLayer = CreateLayer("RecycleBin");
             var arcLayer = CreateLayer("StaticArcs");
             _arcs = new StaticArcs(arcLayer);
             var effectLayer = CreateLayer("Effects");
             _effects = new RunEffects(effectLayer);
+            _cards = new CardCascadeView(cardLayer, ToBoard);
+            _bin = new RecycleBinView(binLayer, Release, SpitReward);
+            _mines = new MineFieldView(mineLayer, _effects, ToBoard);
+            _defrag = new DefragView(defragLayer, (float)config.defragHeight * CellSize);
+            _skillLayers = new[] { defragLayer, mineLayer, cardLayer };
             _shakenLayers = new[] { _iconLayer, _popupLayer, arcLayer, effectLayer }; // 커서와 범위 원은 조준에 쓰므로 흔들지 않는다
             _cursorLayer = CreateLayer("Cursors");
             _cursor = new RunCursor(areaLayer, _cursorLayer);
 
-            _hud = new RunHud(stage, _board, _session.Data.Folder(_session.SelectedFolderId).displayName, OpenQuit);
+            _hud = new RunHud(stage, _board, _session.Data.Folder(_session.SelectedFolderId).displayName, _run.HasBlueScreen, OpenQuit);
             var chipLayer = RetroUi.Rect(stage, "Chips", 0, 0, RetroUi.StageWidth, RetroUi.StageHeight);
             _chips = new RewardChips(chipLayer, _hud.BumpReward);
+            _blueScreen = new BlueScreenView(stage);
             _augmentWindow = new AugmentWindow(stage, ChooseAugment);
             _quitWindow = new QuitWindow(stage, Quit, CloseQuit);
             ShowEvents();
@@ -94,17 +110,22 @@ namespace Game.Presentation
             foreach (var layer in _shakenLayers) layer.anchoredPosition = _impact.Offset;
 
             _cursor.Animate(Time.deltaTime);
+            _blueScreen.Update(Time.deltaTime); // 게임이 멈춘 동안에도 움직인다
             if (!_impact.IsStopped)
             {
                 _effects.Update(Time.deltaTime);
                 _arcs.Update(Time.deltaTime);
                 _dog?.Update(Time.deltaTime, ToBoard(_run.DogX, _run.DogY));
+                _cards.Update(_run.Cards, Time.deltaTime);
+                _mines.Update(_run.Mines, Time.deltaTime);
+                _defrag.Update(_run.IsDefragmenting, ToBoard(_run.DefragX, _run.DefragY), Time.deltaTime);
+                _bin.Update(Time.deltaTime);
                 foreach (var view in _views.Values) view.Animate(Time.deltaTime);
                 AnimateDying();
                 _chips.Update(Time.deltaTime, _hud.RewardPosition);
             }
 
-            _hud.Animate(_run, System.Math.Max(0, _run.Reward - _chips.InFlight), Time.deltaTime);
+            _hud.Animate(_run, System.Math.Max(0, _run.Reward - _chips.InFlight - _bin.PendingReward), Time.deltaTime);
 
             switch (_run.Phase)
             {
@@ -133,7 +154,7 @@ namespace Game.Presentation
 
             // 멈춘 동안 누른 클릭은 _clickPending에 남아 있다가 다시 움직일 때 들어간다
             if (!_impact.IsStopped) _accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
-            while (_accumulator >= RunSimulation.TickSeconds && _run.Phase == RunPhase.Playing)
+            while (_accumulator >= RunSimulation.TickSeconds && _run.Phase == RunPhase.Playing && !_impact.IsStopped)
             {
                 _accumulator -= (float)RunSimulation.TickSeconds;
                 _run.Step(new RunInput(x, y, _clickPending));
@@ -189,6 +210,7 @@ namespace Game.Presentation
         private void ShowEvents()
         {
             var arcStart = ToBoard(_run.CursorX, _run.CursorY);
+            RunFile swallowed = null;
             foreach (var runEvent in _run.Events)
             {
                 var file = runEvent.File;
@@ -208,7 +230,8 @@ namespace Game.Presentation
                         _views[file.Id].Refresh(file);
                         break;
                     case RunEventType.FileDestroyed:
-                        ShowDestroyed(file, runEvent.Value);
+                        if (file == swallowed) Swallow(file, runEvent.Value);
+                        else ShowDestroyed(file, runEvent.Value);
                         break;
                     case RunEventType.DogBit:
                         _dog?.Bite(ToBoard(file.X, file.Y));
@@ -216,6 +239,20 @@ namespace Game.Presentation
                     case RunEventType.StaticArced:
                         _arcs.Show(arcStart, ToBoard(file.X, file.Y));
                         arcStart = ToBoard(file.X, file.Y);
+                        break;
+                    case RunEventType.BlueScreen:
+                        _blueScreen.Show((int)runEvent.Value);
+                        _impact.Hit(18, BlueScreenView.HoldSeconds);
+                        break;
+                    case RunEventType.BinOpened:
+                        _bin.Open(ToBoard(runEvent.X, runEvent.Y));
+                        break;
+                    case RunEventType.BinSwallowed:
+                        swallowed = file; // 바로 뒤에 이 파일이 부서졌다는 기록이 오면 휴지통으로 보낸다
+                        break;
+                    case RunEventType.MineExploded:
+                        _mines.Explode(ToBoard(runEvent.X, runEvent.Y), (float)_session.Data.Config.mineRadius * CellSize, (int)runEvent.Value);
+                        _impact.Hit(8, 0.03f);
                         break;
                     case RunEventType.LevelUp:
                         _hud.ShowLevelUp();
@@ -260,6 +297,30 @@ namespace Game.Presentation
             _effects.ShowText("+" + RetroUi.Megabytes((long)System.Math.Round(reward)), position + Vector2.down * (isBig ? 16 : 8), isRich ? 30 : 18, RewardColor, 1.2f);
         }
 
+        private void Swallow(RunFile file, double reward)
+        {
+            _views.Remove(file.Id, out var view);
+            view.Die();
+            _bin.Swallow(view, reward);
+        }
+
+        private void Release(RunFileView view)
+        {
+            view.Hide();
+            _pool.Push(view);
+        }
+
+        private void SpitReward(Vector2 position, double reward, int files)
+        {
+            if (files == 0) return; // 하나도 삼키지 못했다
+            _impact.Hit(12, 0.05f);
+            _effects.Burst(position, 30, RewardColor);
+            if (reward <= 0) return;
+
+            _chips.Launch(_board.anchoredPosition + position, reward, 14);
+            _effects.ShowText("+" + RetroUi.Megabytes((long)System.Math.Round(reward)), position + Vector2.up * 50, 40, RewardColor, 2);
+        }
+
         private void AnimateDying()
         {
             for (var i = _dying.Count - 1; i >= 0; i--)
@@ -269,8 +330,7 @@ namespace Game.Presentation
 
                 _dying.RemoveAt(i);
                 view.Shatter(_effects);
-                view.Hide();
-                _pool.Push(view);
+                Release(view);
             }
         }
 
@@ -335,6 +395,7 @@ namespace Game.Presentation
         private void FinishRun(string message)
         {
             Cursor.visible = true;
+            foreach (var layer in _skillLayers) layer.gameObject.SetActive(false); // 더는 움직이지 않으므로 숨긴다
             _result = _run.CreateResult();
             var isNewRecord = _result.Reward > _session.Profile.BestReward;
             var config = _session.Data.Config;

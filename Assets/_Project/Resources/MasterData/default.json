@@ -37,6 +37,24 @@
     "staticRange": 4,
     "staticDamageRatio": 0.6,
     "goldenRewardRatio": 5,
+    "blueScreenFiles": 100,
+    "blueScreenMinTargets": 3,
+    "cardCount": 3,
+    "cardMax": 9,
+    "cardRadius": 0.5,
+    "cardGravity": 16,
+    "cardBounce": 0.85,
+    "cardDamageRatio": 1,
+    "binInterval": 12,
+    "binRange": 5,
+    "binTargets": 10,
+    "mineMax": 8,
+    "mineFuseSeconds": 0.7,
+    "mineRadius": 1.5,
+    "mineDamageRatio": 1.5,
+    "defragInterval": 10,
+    "defragSeconds": 1.2,
+    "defragHeight": 3,
     "skillBaseCost": 10,
     "skillCostGrowth": 1.5
   },
@@ -809,6 +827,148 @@
       "op": "Add",
       "value": 0.15,
       "costMultiplier": 5
+    },
+    {
+      "id": "card_1",
+      "branch": "Crash",
+      "x": -3,
+      "y": 5,
+      "links": [
+        "crit_power_2"
+      ],
+      "displayName": "카드 폭포: 치명타가 나면 20% 확률로 카드가 튀어 나감",
+      "stat": "CardChance",
+      "op": "Add",
+      "value": 0.2,
+      "costMultiplier": 10
+    },
+    {
+      "id": "card_2",
+      "branch": "Crash",
+      "x": -4,
+      "y": 4,
+      "links": [
+        "card_1"
+      ],
+      "displayName": "카드 폭포 확률 +15%p",
+      "stat": "CardChance",
+      "op": "Add",
+      "value": 0.15,
+      "costMultiplier": 10
+    },
+    {
+      "id": "mine_1",
+      "branch": "Crash",
+      "x": -4,
+      "y": 2,
+      "links": [
+        "auto_radius_2"
+      ],
+      "displayName": "지뢰 찾기: 부순 파일이 10% 확률로 지뢰를 남김",
+      "stat": "MineChance",
+      "op": "Add",
+      "value": 0.1,
+      "costMultiplier": 10
+    },
+    {
+      "id": "mine_2",
+      "branch": "Crash",
+      "x": -5,
+      "y": 3,
+      "links": [
+        "mine_1",
+        "card_2"
+      ],
+      "displayName": "지뢰가 남을 확률 +10%p",
+      "stat": "MineChance",
+      "op": "Add",
+      "value": 0.1,
+      "costMultiplier": 10
+    },
+    {
+      "id": "bin_1",
+      "branch": "Crash",
+      "x": 4,
+      "y": 2,
+      "links": [
+        "clock_power_1"
+      ],
+      "displayName": "휴지통 블랙홀: 12초마다 휴지통이 몰려 있는 파일을 삼킴",
+      "stat": "BinDamage",
+      "op": "Add",
+      "value": 4,
+      "costMultiplier": 10
+    },
+    {
+      "id": "bin_2",
+      "branch": "Crash",
+      "x": 5,
+      "y": 3,
+      "links": [
+        "bin_1",
+        "defrag_2"
+      ],
+      "displayName": "휴지통 블랙홀 피해 증가",
+      "stat": "BinDamage",
+      "op": "Add",
+      "value": 4,
+      "costMultiplier": 10
+    },
+    {
+      "id": "defrag_1",
+      "branch": "Crash",
+      "x": 3,
+      "y": 5,
+      "links": [
+        "double_click"
+      ],
+      "displayName": "디스크 조각 모음: 10초마다 막대가 화면을 훑고 지나감",
+      "stat": "DefragDamage",
+      "op": "Add",
+      "value": 2,
+      "costMultiplier": 10
+    },
+    {
+      "id": "defrag_2",
+      "branch": "Crash",
+      "x": 4,
+      "y": 4,
+      "links": [
+        "defrag_1"
+      ],
+      "displayName": "디스크 조각 모음 피해 증가",
+      "stat": "DefragDamage",
+      "op": "Add",
+      "value": 2,
+      "costMultiplier": 10
+    },
+    {
+      "id": "blue_1",
+      "branch": "Crash",
+      "x": -1,
+      "y": -5,
+      "links": [
+        "dog_2"
+      ],
+      "displayName": "블루 스크린: 파일을 100개 부술 때마다 모든 파일에 큰 피해",
+      "stat": "BlueScreenDamage",
+      "op": "Add",
+      "value": 5,
+      "costMultiplier": 10
+    },
+    {
+      "id": "blue_2",
+      "branch": "Crash",
+      "x": 1,
+      "y": -5,
+      "links": [
+        "blue_1"
+      ],
+      "displayName": "블루 스크린 피해 증가",
+      "stat": "BlueScreenDamage",
+      "op": "Add",
+      "value": 5,
+      "costMultiplier": 10
     }
   ],
   "programs": [

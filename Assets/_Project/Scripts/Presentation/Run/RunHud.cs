@@ -29,6 +29,8 @@ namespace Game.Presentation
         private readonly TextMeshProUGUI _level;
         private readonly ProgressBar _experience;
         private readonly Transform _taskbar;
+        private readonly ProgressBar _errorGauge; // 블루 스크린을 찍지 않았으면 null
+        private readonly TextMeshProUGUI _errorCount;
         private readonly Dictionary<string, TextMeshProUGUI> _augments = new Dictionary<string, TextMeshProUGUI>();
         private int _lastSecond = int.MaxValue;
         private float _sinceTick = float.MaxValue;
@@ -40,7 +42,7 @@ namespace Game.Presentation
         private float _chipBump;
 
         /// <param name="board">마지막 카운트다운을 파일 뒤에 크게 그릴 바탕화면.</param>
-        public RunHud(Transform stage, RectTransform board, string folderName, Action onQuit)
+        public RunHud(Transform stage, RectTransform board, string folderName, bool hasBlueScreen, Action onQuit)
         {
             _countdown = RetroUi.Label(board, "", 300, 0, 0, board.sizeDelta.x, board.sizeDelta.y, TextAlignmentOptions.Center, true);
             _countdown.transform.SetAsFirstSibling();
@@ -62,6 +64,10 @@ namespace Game.Presentation
 
             _taskbar = RetroUi.Panel(stage, "Taskbar", "panel_raised", 0, RetroUi.StageHeight - RetroUi.TaskbarHeight,
                 RetroUi.StageWidth, RetroUi.TaskbarHeight).transform;
+            if (!hasBlueScreen) return;
+
+            _errorCount = RetroUi.Label(_taskbar, "", 13, 1050, 0, 86, RetroUi.TaskbarHeight, TextAlignmentOptions.Right, true);
+            _errorGauge = new ProgressBar(_taskbar, 1144, 9, 126, 22, new Color32(0, 0, 200, 255));
         }
 
         /// <summary>용량 숫자의 가운데. 무대의 왼쪽 위에서 잰 위치다.</summary>
@@ -135,6 +141,11 @@ namespace Game.Presentation
             _time.color = run.RemainingSeconds <= LowTimeSeconds ? RetroUi.AlertColor : RetroUi.TextColor;
             TickLastSeconds(run.RemainingSeconds);
             _level.text = "Lv." + run.Level;
+            if (_errorGauge == null) return;
+
+            _errorGauge.Set(Mathf.Clamp01((float)run.BlueScreenCharge / run.BlueScreenRequired));
+            _errorCount.text = $"오류 {run.BlueScreenCharge}/{run.BlueScreenRequired}";
+            _errorCount.color = run.BlueScreenCharge >= run.BlueScreenRequired * 0.8 ? RetroUi.AlertColor : RetroUi.TextColor;
         }
 
         /// <param name="chosenId">방금 고른 증강. 작업 표시줄에서 튀어 오른다.</param>

@@ -6,7 +6,7 @@ namespace Game.Domain
     /// <summary>
     /// 한 판의 시뮬레이션. Step을 고정 틱으로 부르며, 같은 RunSetup과 입력이면 항상 같은 결과가 나온다.
     /// </summary>
-    public sealed class RunSimulation
+    public sealed partial class RunSimulation
     {
         public const double TickSeconds = 1.0 / 60;
 
@@ -76,6 +76,8 @@ namespace Game.Domain
             if (Phase != RunPhase.Playing) return;
 
             _events.Clear();
+            if (TryStartBlueScreen()) return;
+
             CursorX = Math.Clamp(input.CursorX, 0, _config.gridWidth);
             CursorY = Math.Clamp(input.CursorY, 0, _config.gridHeight);
             ElapsedSeconds += TickSeconds;
@@ -86,6 +88,11 @@ namespace Game.Domain
             UpdateAutoDamage();
             UpdateDog();
             UpdateClick(input.Click);
+            UpdateBlueScreen();
+            UpdateCards();
+            UpdateMines();
+            UpdateBin();
+            UpdateDefrag();
             _files.RemoveAll(file => !file.IsAlive);
             UpdateLevel();
 
@@ -226,8 +233,7 @@ namespace Game.Domain
             if (_biteTimer < 1 / Stats[StatId.DogBiteRate]) return;
 
             _biteTimer = 0;
-            // 클릭과 자동 중 어느 쪽을 키웠든 함께 세지도록 둘을 더한다
-            var damage = (Stats[StatId.ClickDamage] + Stats[StatId.AutoDamage]) * _config.dogDamageRatio;
+            var damage = AttackPower * _config.dogDamageRatio;
             _events.Add(new RunEvent(RunEventType.DogBit, _dogTarget, damage));
             Damage(_dogTarget, damage, 0);
         }
@@ -264,10 +270,13 @@ namespace Game.Domain
             _sinceLastClick = 0;
             _clickStreak++;
             var hits = _random.NextDouble() < Stats[StatId.DoubleClickChance] ? 2 : 1;
+            var hasCritical = false;
             foreach (var target in targets)
             {
-                for (var i = 0; i < hits && target.IsAlive; i++) HitByClick(target);
+                for (var i = 0; i < hits && target.IsAlive; i++) hasCritical |= HitByClick(target);
             }
+
+            if (hasCritical) LaunchCards();
 
             var staticChance = Stats[StatId.StaticChance];
             if (staticChance > 0 && _random.NextDouble() < staticChance) ArcStatic(targets);
@@ -308,13 +317,15 @@ namespace Game.Domain
             }
         }
 
-        private void HitByClick(RunFile target)
+        /// <returns>치명타였으면 true.</returns>
+        private bool HitByClick(RunFile target)
         {
             var ramp = Math.Min(_clickStreak * _config.rampPerClick, _config.rampMax) * Stats[StatId.ClickRamp];
             var damage = Stats.Get(StatId.ClickDamage).AddPercent(ramp).Value;
             var isCritical = _random.NextDouble() < Stats[StatId.CritChance];
             if (isCritical) damage *= Stats[StatId.CritMultiplier];
             Damage(target, damage, 0, isCritical, true);
+            return isCritical;
         }
 
         private void DamageArea(double x, double y, double radius, double damage, int chainDepth)
@@ -343,6 +354,7 @@ namespace Game.Domain
             _reward += reward;
             DestroyedFiles++;
             Experience++;
+            BlueScreenCharge = Math.Min(BlueScreenCharge + 1, _config.blueScreenFiles);
             _events.Add(new RunEvent(RunEventType.FileDestroyed, file, reward));
 
             if (file.Kind == FileKind.Clock) ExtendTime(Stats[StatId.ClockSeconds]);
@@ -351,6 +363,7 @@ namespace Game.Domain
                 for (var i = 0; i < _config.zipFileCount; i++) AddFile(_spawner.SpawnNormalNear(file.X, file.Y));
             }
 
+            DropMine(file);
             var chainRatio = Stats[StatId.ChainDamageRatio];
             if (chainRatio > 0 && chainDepth < _config.chainMaxDepth)
                 DamageArea(file.X, file.Y, _config.chainRange, file.MaxHp * chainRatio, chainDepth + 1);

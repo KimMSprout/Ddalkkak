@@ -21,7 +21,12 @@ namespace Game.Domain
         PopupBonus,
         DogBiteRate, // 길잡이 강아지가 1초에 무는 횟수. 0이면 강아지가 없다
         StaticChance,
-        GoldenFileChance
+        GoldenFileChance,
+        BlueScreenDamage, // 아래 세 피해는 클릭 피해와 자동 피해의 합에 곱하는 배율. 0이면 스킬이 없다
+        BinDamage,
+        DefragDamage,
+        CardChance, // 치명타가 났을 때 카드가 쏟아질 확률
+        MineChance // 부서진 파일이 지뢰를 남길 확률
     }
 
     public enum StatOp

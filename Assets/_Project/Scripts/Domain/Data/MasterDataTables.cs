@@ -55,6 +55,24 @@ namespace Game.Domain
         public double staticRange;
         public double staticDamageRatio;
         public double goldenRewardRatio;
+        public int blueScreenFiles;
+        public int blueScreenMinTargets;
+        public int cardCount;
+        public int cardMax;
+        public double cardRadius;
+        public double cardGravity;
+        public double cardBounce;
+        public double cardDamageRatio;
+        public double binInterval;
+        public double binRange;
+        public int binTargets;
+        public int mineMax;
+        public double mineFuseSeconds;
+        public double mineRadius;
+        public double mineDamageRatio;
+        public double defragInterval;
+        public double defragSeconds;
+        public double defragHeight;
         public double skillBaseCost;
         public double skillCostGrowth;
     }

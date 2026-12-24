@@ -99,6 +99,20 @@ namespace Game.Presentation
             Refresh(file);
         }
 
+        public Vector2 Position => _root.anchoredPosition;
+
+        /// <summary>작아지고 돌면서 한 점으로 빨려 들어간다.</summary>
+        /// <param name="time">출발하면 0, 도착하면 1.</param>
+        public void Suck(Vector2 from, Vector2 to, float time)
+        {
+            var pull = time * time;
+            var angle = pull * 200; // 가까워질수록 빠르게 감긴다
+            _root.anchoredPosition = to + (Vector2)(Quaternion.Euler(0, 0, angle) * (from - to)) * (1 - pull);
+            _root.localRotation = Quaternion.Euler(0, 0, angle * 2);
+            _root.localScale = Vector3.one * Mathf.Lerp(1, 0.15f, pull);
+            SetFlash(0);
+        }
+
         public void Hide() => _root.gameObject.SetActive(false);
 
         /// <summary>하얗게 번쩍인다. 자동 피해는 살짝 움츠러들고, 클릭은 크게 찌그러지며 흔들린다.</summary>

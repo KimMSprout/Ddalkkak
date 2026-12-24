@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Game.Application;
 using Game.Domain;
 using TMPro;
@@ -10,24 +9,25 @@ using UnityEngine.UI;
 namespace Game.Presentation
 {
     /// <summary>
-    /// 가운데에서 뻗어 나가는 스킬트리. 살 수 있는 노드의 이웃은 '?'로 보이고, 그 너머는 숨긴다.
+    /// 가운데에서 뻗어 나가는 스킬트리. 갈 길을 미리 정할 수 있도록 아직 잠긴 노드도 흐리게 보여 주고 설명을 띄운다.
     /// </summary>
     public sealed class SkillTreeWindow
     {
         private const float SpacingX = 66;
-        private const float SpacingY = 57;
+        private const float SpacingY = 52;
         private const float NodeSize = 38;
         private const float CenterX = 397;
-        private const float CenterY = 313; // 위로 5칸, 아래로 4칸
+        private const float CenterY = 289; // 위아래로 5칸씩
 
         private static readonly Color OwnedColor = new Color32(255, 214, 70, 255);
-        private static readonly Color LockedColor = new Color32(120, 120, 130, 255);
+        private static readonly Color LineColor = new Color32(120, 120, 130, 255);
+        private static readonly Color ExpensiveColor = new Color32(120, 120, 130, 255); // 열렸지만 용량이 모자란 노드
+        private static readonly Color LockedColor = new Color32(84, 84, 116, 255);
         private static readonly Color HintColor = new Color32(200, 200, 220, 255);
 
         private enum NodeState
         {
-            Hidden,
-            Unknown,
+            Locked,
             Open,
             Owned
         }
@@ -38,7 +38,6 @@ namespace Game.Presentation
             public Image Panel;
             public Button Button;
             public Image Icon;
-            public TextMeshProUGUI Unknown;
             public TextMeshProUGUI Cost;
             public NodeState State;
         }
@@ -86,8 +85,8 @@ namespace Game.Presentation
             {
                 var fromState = from == MasterData.SkillStart ? NodeState.Owned : _nodes[from].State;
                 var toState = _nodes[to].State;
-                line.gameObject.SetActive(fromState != NodeState.Hidden && toState != NodeState.Hidden);
-                line.color = fromState == NodeState.Owned && toState == NodeState.Owned ? OwnedColor : LockedColor;
+                if (fromState == NodeState.Owned && toState == NodeState.Owned) line.color = OwnedColor;
+                else line.color = fromState == NodeState.Locked || toState == NodeState.Locked ? LockedColor : LineColor;
             }
 
             ShowHint();
@@ -95,40 +94,35 @@ namespace Game.Presentation
 
         private NodeState GetState(SkillNodeData node)
         {
-            var progress = _session.Progress;
-            var data = _session.Data;
-            if (progress.HasSkill(node.id)) return NodeState.Owned;
-            if (progress.IsSkillOpen(data, node)) return NodeState.Open;
-            return data.SkillNeighbors(node.id).Any(id => progress.IsSkillOpen(data, data.SkillNode(id)))
-                ? NodeState.Unknown
-                : NodeState.Hidden;
+            if (_session.Progress.HasSkill(node.id)) return NodeState.Owned;
+            return _session.Progress.IsSkillOpen(_session.Data, node) ? NodeState.Open : NodeState.Locked;
         }
 
         private void RefreshNode(NodeView node)
         {
-            node.Panel.gameObject.SetActive(node.State != NodeState.Hidden);
-            if (node.State == NodeState.Hidden) return;
-
             var cost = _session.Progress.SkillCost(_session.Data, node.Data);
             var affordable = _session.Progress.Storage >= cost;
-            node.Icon.gameObject.SetActive(node.State != NodeState.Unknown);
-            node.Unknown.gameObject.SetActive(node.State == NodeState.Unknown);
             node.Cost.gameObject.SetActive(node.State == NodeState.Open);
             node.Cost.text = cost.ToString("N0");
             node.Cost.color = affordable ? OwnedColor : HintColor;
             node.Button.interactable = node.State == NodeState.Open && affordable;
-            node.Icon.color = node.State == NodeState.Open && !affordable ? new Color(1, 1, 1, 0.45f) : Color.white;
+            node.Icon.color = node.State switch
+            {
+                NodeState.Locked => new Color(1, 1, 1, 0.5f),
+                NodeState.Open when !affordable => new Color(1, 1, 1, 0.6f),
+                _ => Color.white
+            };
             node.Panel.color = node.State switch
             {
                 NodeState.Owned => OwnedColor,
-                NodeState.Open => affordable ? Color.white : LockedColor,
-                _ => new Color32(70, 70, 90, 255)
+                NodeState.Open => affordable ? Color.white : ExpensiveColor,
+                _ => LockedColor
             };
         }
 
         private void ShowHint()
         {
-            if (_hovered == null || _hovered.State == NodeState.Hidden)
+            if (_hovered == null)
             {
                 _hint.text = "노드에 커서를 올리면 효과를 볼 수 있습니다. 클릭하면 용량을 써서 강화합니다.";
                 return;
@@ -139,7 +133,7 @@ namespace Game.Presentation
             {
                 NodeState.Owned => $"{_hovered.Data.displayName}  (강화 완료)",
                 NodeState.Open => $"{_hovered.Data.displayName}  -  {RetroUi.Megabytes(cost)}",
-                _ => "이어진 노드를 먼저 강화하세요."
+                _ => $"{_hovered.Data.displayName}  (잠김: 이어진 노드를 먼저 강화)"
             };
         }
 
@@ -154,10 +148,8 @@ namespace Game.Presentation
                 Button = button,
                 Panel = button.GetComponent<Image>(),
                 Icon = RetroUi.Image(button.transform, "Icon", "stat_" + node.stat, 5, 5, 28, 28),
-                Unknown = RetroUi.Label(button.transform, "?", 20, 0, 0, NodeSize, NodeSize, TextAlignmentOptions.Center, true),
                 Cost = RetroUi.Label(button.transform, "", 13, NodeSize + 4, 0, 60, NodeSize, TextAlignmentOptions.Left)
             };
-            view.Unknown.color = HintColor;
 
             var hover = button.gameObject.AddComponent<HoverArea>();
             hover.Entered += () => SetHovered(view);
