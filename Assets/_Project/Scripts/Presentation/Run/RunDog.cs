@@ -7,9 +7,10 @@ namespace Game.Presentation
     /// <summary>길잡이 강아지. 걸어 다니며 파일을 물고, 가끔 노란 말풍선으로 말을 건다.</summary>
     public sealed class RunDog
     {
-        private const float Width = 72;
-        private const float Height = 60;
-        private const float StepSeconds = 0.12f;
+        private const float Width = 84;
+        private const float Height = 74;
+        private const float StepSeconds = 0.08f;
+        private const float SitDelay = 0.15f;
         private const float BiteSeconds = 0.18f;
         private const float BiteDistance = 16;
         private const float BubbleWidth = 170;
@@ -20,6 +21,7 @@ namespace Game.Presentation
         private const float PopSeconds = 0.15f;
 
         private static readonly Color BubbleColor = new Color32(255, 255, 204, 255);
+        private static readonly string[] WalkFrames = { "dog_walk1", "dog_walk2", "dog_walk3", "dog_walk4" };
         private static readonly string[] Lines =
         {
             "안녕하세요?\n정리를 도와드릴게요!", "멍! 이 파일은\n필요 없으시죠?", "최종.doc이\n또 있네요...",
@@ -35,6 +37,7 @@ namespace Game.Presentation
         private Vector2 _position;
         private float _facing = 1;
         private float _walk;
+        private float _still = SitDelay;
         private float _bite;
         private float _talk;
         private int _line;
@@ -44,7 +47,7 @@ namespace Game.Presentation
             _boardWidth = layer.sizeDelta.x;
             _position = position;
             _root = RetroUi.Rect(layer, "Dog", 0, 0, 0, 0);
-            _body = RetroUi.Image(_root, "Body", "dog_walk1", 0, 0, Width, Height);
+            _body = RetroUi.Image(_root, "Body", "dog_sit", 0, 0, Width, Height);
             _body.rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
             _bubble = RetroUi.Rect(_root, "Bubble", 0, 0, BubbleWidth, BubbleHeight);
@@ -73,16 +76,24 @@ namespace Game.Presentation
             _root.anchoredPosition = position;
             if (Mathf.Abs(moved.x) > 0.5f) _facing = Mathf.Sign(moved.x);
 
-            _walk = moved.sqrMagnitude > 0.01f ? _walk + deltaTime : 0;
-            _body.sprite = Art.Get((int)(_walk / StepSeconds) % 2 == 0 ? "dog_walk1" : "dog_walk2");
+            _walk += deltaTime;
+            _still = moved.sqrMagnitude > 0.01f ? 0 : _still + deltaTime;
+            _bite = Mathf.Max(0, _bite - deltaTime);
+            _body.sprite = Art.Get(CurrentFrame());
 
             // 물 때는 앞으로 덤벼들었다가 돌아온다
-            _bite = Mathf.Max(0, _bite - deltaTime);
             var lunge = Mathf.Sin(_bite / BiteSeconds * Mathf.PI);
             _body.rectTransform.anchoredPosition = new Vector2(_facing * BiteDistance * lunge, 0);
             _body.rectTransform.localScale = new Vector3(_facing * (1 + 0.12f * lunge), 1 - 0.12f * lunge, 1);
 
             AnimateBubble(deltaTime);
+        }
+
+        private string CurrentFrame()
+        {
+            if (_bite > 0) return "dog_bite";
+            if (_still >= SitDelay) return "dog_sit"; // 잠깐 멈칫한 것으로는 앉지 않는다
+            return WalkFrames[(int)(_walk / StepSeconds) % WalkFrames.Length];
         }
 
         private void AnimateBubble(float deltaTime)
