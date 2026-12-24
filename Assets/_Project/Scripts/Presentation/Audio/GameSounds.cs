@@ -8,14 +8,15 @@ using UnityEngine.UI;
 
 namespace Game.Presentation
 {
-    /// <summary>효과음을 낸다. 씬이 바뀌어도 소리가 끊기지 않게 Bootstrap과 함께 살아 있다.</summary>
+    /// <summary>효과음과 배경음악을 낸다. 씬이 바뀌어도 소리가 끊기지 않게 Bootstrap과 함께 살아 있다.</summary>
     public sealed class GameSounds : MonoBehaviour
     {
         private const string MutedKey = "sound_muted";
         private const int VoiceCount = 20;
         private const float MinInterval = 0.05f; // 같은 소리가 한꺼번에 겹쳐 커지지 않게 한다
         private const float ChainSeconds = 0.7f;
-        private const float MasterVolume = 0.45f; // 스킬이 한꺼번에 터져도 소리가 찢어지지 않는 크기
+        private const float MasterVolume = 0.4f; // 스킬이 한꺼번에 터져도 소리가 찢어지지 않는 크기
+        private const float MusicVolume = 0.3f; // 효과음을 가리지 않는 크기
 
         // 이어서 부술 때마다 올라가는 음. 5음계라 어떤 순서로 겹쳐도 어울린다
         private static readonly int[] ChainSemitones = { 0, 2, 4, 7, 9, 12, 14, 16 };
@@ -23,6 +24,7 @@ namespace Game.Presentation
         private readonly Dictionary<Sound, AudioClip> _clips = new Dictionary<Sound, AudioClip>();
         private readonly Dictionary<Sound, float> _playedAt = new Dictionary<Sound, float>();
         private readonly List<AudioSource> _voices = new List<AudioSource>();
+        private AudioSource _music;
         private Button _hovered;
         private int _nextVoice;
         private int _chain;
@@ -45,6 +47,13 @@ namespace Game.Presentation
                 voice.playOnAwake = false;
                 _voices.Add(voice);
             }
+
+            _music = gameObject.AddComponent<AudioSource>();
+            _music.playOnAwake = false;
+            _music.clip = Resources.Load<AudioClip>("Audio/Music");
+            _music.loop = true;
+            _music.volume = MusicVolume;
+            _music.priority = 0; // 효과음이 몰려도 음악이 끊기지 않게 한다
 
             SetMuted(PlayerPrefs.GetInt(MutedKey, 0) == 1);
         }
@@ -98,7 +107,13 @@ namespace Game.Presentation
         private void SetMuted(bool muted)
         {
             IsMuted = muted;
-            if (!muted) return;
+            if (!muted)
+            {
+                _music.Play();
+                return;
+            }
+
+            _music.Pause(); // 다시 켜면 멈춘 곳부터 이어진다
             foreach (var voice in _voices) voice.Stop();
         }
     }
