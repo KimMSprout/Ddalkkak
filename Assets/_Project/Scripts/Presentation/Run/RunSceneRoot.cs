@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 namespace Game.Presentation
 {
@@ -16,13 +15,17 @@ namespace Game.Presentation
         private const float CellSize = 78;
         private const float BoardX = 16;
         private const float BoardY = 50;
+        private const float HudBottom = 44;
+        private const float AugmentDelaySeconds = 0.4f; // 레벨업 연출을 보여 준 뒤에 창을 연다
         private const float MaxFrameSeconds = 0.1f; // 탭을 벗어났다 와도 시간이 한꺼번에 흐르지 않게 한다
 
         private static readonly Color RewardColor = new Color32(255, 225, 90, 255);
         private static readonly Color CriticalColor = new Color32(255, 90, 60, 255);
+        private static readonly Color AutoColor = new Color32(190, 215, 225, 255);
         private static readonly Color TimeColor = new Color32(130, 255, 150, 255);
 
         private readonly Dictionary<int, RunFileView> _views = new Dictionary<int, RunFileView>();
+        private readonly List<RunFileView> _dying = new List<RunFileView>();
         private readonly Stack<RunFileView> _pool = new Stack<RunFileView>();
         private readonly List<RectTransform> _helpers = new List<RectTransform>();
 
@@ -32,15 +35,19 @@ namespace Game.Presentation
         private RectTransform _iconLayer;
         private RectTransform _popupLayer;
         private RectTransform _cursorLayer;
-        private RectTransform _cursor;
-        private RectTransform _radius;
+        private RunCursor _cursor;
         private RunHud _hud;
+        private readonly RunImpact _impact = new RunImpact();
+        private RectTransform[] _shakenLayers;
         private RunEffects _effects;
+        private RewardChips _chips;
         private AugmentWindow _augmentWindow;
+        private QuitWindow _quitWindow;
         private ResultWindow _resultWindow;
         private RunResult _result;
         private Camera _camera;
         private float _accumulator;
+        private float _augmentDelay;
         private bool _clickPending;
         private bool _isSaving;
 
@@ -55,16 +62,20 @@ namespace Game.Presentation
             _board = RetroUi.Rect(stage, "Board", BoardX, BoardY, config.gridWidth * CellSize, config.gridHeight * CellSize);
             _iconLayer = CreateLayer("Icons");
             _popupLayer = CreateLayer("Popups");
-            _effects = new RunEffects(CreateLayer("Effects"));
+            var areaLayer = CreateLayer("DamageArea");
+            var effectLayer = CreateLayer("Effects");
+            _effects = new RunEffects(effectLayer);
+            _shakenLayers = new[] { _iconLayer, _popupLayer, effectLayer }; // 커서와 범위 원은 조준에 쓰므로 흔들지 않는다
             _cursorLayer = CreateLayer("Cursors");
-            _radius = CreateCursor("radius", new Vector2(0.5f, 0.5f), 0);
-            _radius.GetComponent<Image>().color = new Color(1, 1, 1, 0.6f);
-            _cursor = CreateCursor("cursor", new Vector2(0.06f, 0.94f), 40);
+            _cursor = new RunCursor(areaLayer, _cursorLayer);
 
-            _hud = new RunHud(stage, _session.Data.Folder(_session.SelectedFolderId).displayName);
+            _hud = new RunHud(stage, _board, _session.Data.Folder(_session.SelectedFolderId).displayName, OpenQuit);
+            var chipLayer = RetroUi.Rect(stage, "Chips", 0, 0, RetroUi.StageWidth, RetroUi.StageHeight);
+            _chips = new RewardChips(chipLayer, _hud.BumpReward);
             _augmentWindow = new AugmentWindow(stage, ChooseAugment);
+            _quitWindow = new QuitWindow(stage, Quit, CloseQuit);
             ShowEvents();
-            Render();
+            Render(_run.CursorX, _run.CursorY);
             Cursor.visible = false;
         }
 
@@ -74,18 +85,31 @@ namespace Game.Presentation
         {
             if (_run == null) return;
 
-            _effects.Update(Time.deltaTime);
-            foreach (var view in _views.Values) view.Animate(Time.deltaTime);
+            _impact.Update(Time.deltaTime);
+            foreach (var layer in _shakenLayers) layer.anchoredPosition = _impact.Offset;
+
+            _cursor.Animate(Time.deltaTime);
+            if (!_impact.IsStopped)
+            {
+                _effects.Update(Time.deltaTime);
+                foreach (var view in _views.Values) view.Animate(Time.deltaTime);
+                AnimateDying();
+                _chips.Update(Time.deltaTime, _hud.RewardPosition);
+            }
+
+            _hud.Animate(_run, System.Math.Max(0, _run.Reward - _chips.InFlight), Time.deltaTime);
 
             switch (_run.Phase)
             {
                 case RunPhase.Playing:
-                    Play();
+                    if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ToggleQuit();
+                    if (!_quitWindow.IsOpen) Play();
                     break;
                 case RunPhase.ChoosingAugment:
-                    ReadAugmentKeys();
+                    UpdateAugments();
                     break;
                 case RunPhase.Finished:
+                    _resultWindow.Animate(Time.deltaTime);
                     if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) Continue();
                     break;
             }
@@ -95,20 +119,53 @@ namespace Game.Presentation
         {
             var pointer = Pointer.current;
             var (x, y) = ReadCursor(pointer);
-            if (pointer != null && pointer.press.wasPressedThisFrame) _clickPending = true;
+            // 위쪽 막대에서는 진짜 커서를 보여 주고, 종료 버튼을 누른 클릭이 파일을 때리지 않게 한다
+            var isOverHud = IsOverHud(pointer);
+            Cursor.visible = isOverHud;
+            if (pointer != null && pointer.press.wasPressedThisFrame && !isOverHud) _clickPending = true;
 
-            _accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
+            // 멈춘 동안 누른 클릭은 _clickPending에 남아 있다가 다시 움직일 때 들어간다
+            if (!_impact.IsStopped) _accumulator += Mathf.Min(Time.deltaTime, MaxFrameSeconds);
             while (_accumulator >= RunSimulation.TickSeconds && _run.Phase == RunPhase.Playing)
             {
                 _accumulator -= (float)RunSimulation.TickSeconds;
                 _run.Step(new RunInput(x, y, _clickPending));
+                if (_clickPending) _cursor.Click(ToBoard(_run.CursorX, _run.CursorY));
                 _clickPending = false;
                 ShowEvents();
             }
 
-            Render();
-            if (_run.Phase == RunPhase.ChoosingAugment) OpenAugments();
-            else if (_run.Phase == RunPhase.Finished) FinishRun();
+            Render(x, y);
+            if (_run.Phase == RunPhase.ChoosingAugment) _augmentDelay = AugmentDelaySeconds;
+            else if (_run.Phase == RunPhase.Finished) FinishRun("시간 종료!");
+        }
+
+        private bool IsOverHud(Pointer pointer) =>
+            pointer != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                _board, pointer.position.ReadValue(), _camera, out var local) && local.y > BoardY - HudBottom;
+
+        private void ToggleQuit()
+        {
+            if (_quitWindow.IsOpen) CloseQuit();
+            else OpenQuit();
+        }
+
+        private void OpenQuit()
+        {
+            if (_run.Phase != RunPhase.Playing) return;
+            _clickPending = false;
+            Cursor.visible = true;
+            _quitWindow.SetVisible(true);
+        }
+
+        private void CloseQuit() => _quitWindow.SetVisible(false);
+
+        private void Quit()
+        {
+            if (_run.Phase != RunPhase.Playing) return;
+            CloseQuit();
+            _run.Quit();
+            FinishRun("정리 종료!");
         }
 
         private (double X, double Y) ReadCursor(Pointer pointer)
@@ -117,7 +174,9 @@ namespace Game.Presentation
                     _board, pointer.position.ReadValue(), _camera, out var local))
                 return (_run.CursorX, _run.CursorY);
 
-            return (local.x / CellSize, _session.Data.Config.gridHeight + local.y / CellSize);
+            var config = _session.Data.Config;
+            return (Mathf.Clamp(local.x / CellSize, 0, config.gridWidth),
+                Mathf.Clamp(config.gridHeight + local.y / CellSize, 0, config.gridHeight));
         }
 
         private void ShowEvents()
@@ -134,15 +193,18 @@ namespace Game.Presentation
                         break;
                     case RunEventType.FileDamaged:
                         _views[file.Id].Refresh(file);
-                        _views[file.Id].Punch();
-                        _effects.ShowText(runEvent.Value.ToString("0.#"), ToBoard(file.X, file.Y), runEvent.IsCritical ? 26 : 15,
-                            runEvent.IsCritical ? CriticalColor : Color.white);
+                        _views[file.Id].Punch(runEvent.IsClick);
+                        ShowDamage(runEvent);
                         break;
                     case RunEventType.FileInfected:
                         _views[file.Id].Refresh(file);
                         break;
                     case RunEventType.FileDestroyed:
                         ShowDestroyed(file, runEvent.Value);
+                        break;
+                    case RunEventType.LevelUp:
+                        _hud.ShowLevelUp();
+                        _effects.ShowText("레벨 업!", ToBoard(_run.CursorX, _run.CursorY + 1.4), 36, RewardColor, 2.2f);
                         break;
                     case RunEventType.TimeExtended:
                         _effects.ShowText($"+{runEvent.Value:0.#}초", ToBoard(_run.CursorX, _run.CursorY + 0.8), 24, TimeColor);
@@ -151,32 +213,75 @@ namespace Game.Presentation
             }
         }
 
+        private void ShowDamage(RunEvent runEvent)
+        {
+            var file = runEvent.File;
+            var position = ToBoard(file.X, file.Y) + Vector2.up * 30; // 아이콘과 용량 글자를 가리지 않게 위에 띄운다
+            var text = runEvent.Value.ToString("0.#");
+            if (runEvent.IsCritical)
+            {
+                _effects.ShowText(text + "!", position, 32, CriticalColor, 2.2f);
+                _effects.Strike(ToBoard(file.X, file.Y), (float)file.Width * CellSize / 2, CriticalColor);
+                _impact.Hit(5, 0.035f);
+            }
+            else if (runEvent.IsClick) _effects.ShowText(text, position, 22, Color.white, 1.7f);
+            else _effects.ShowText(text, position, 15, AutoColor, 1.2f);
+        }
+
         private void ShowDestroyed(RunFile file, double reward)
         {
             _views.Remove(file.Id, out var view);
-            view.Hide();
-            _pool.Push(view);
+            view.Die();
+            _dying.Add(view);
 
             var position = ToBoard(file.X, file.Y);
             var isBig = file.Width > 1;
-            _effects.Burst(position, isBig ? 20 : 7, isBig ? RewardColor : new Color32(150, 190, 255, 255));
-            if (reward > 0) _effects.ShowText("+" + RetroUi.Megabytes((long)System.Math.Round(reward)), position + Vector2.up * 22, isBig ? 30 : 18, RewardColor);
+            if (isBig) _impact.Hit(11, 0.06f);
+            _effects.Burst(position, isBig ? 16 : 5, RewardColor);
+            if (reward <= 0) return;
+
+            _chips.Launch(_board.anchoredPosition + position, reward, isBig ? 8 : 2);
+            _effects.ShowText("+" + RetroUi.Megabytes((long)System.Math.Round(reward)), position + Vector2.down * (isBig ? 16 : 8), isBig ? 30 : 18, RewardColor, 1.2f);
         }
 
-        private void Render()
+        private void AnimateDying()
+        {
+            for (var i = _dying.Count - 1; i >= 0; i--)
+            {
+                var view = _dying[i];
+                if (!view.AnimateDeath(Time.deltaTime)) continue;
+
+                _dying.RemoveAt(i);
+                view.Shatter(_effects);
+                view.Hide();
+                _pool.Push(view);
+            }
+        }
+
+        private void Render(double cursorX, double cursorY)
         {
             _hud.Refresh(_run);
-            var position = ToBoard(_run.CursorX, _run.CursorY);
-            _cursor.anchoredPosition = position;
-            _radius.anchoredPosition = position;
-            _radius.sizeDelta = Vector2.one * ((float)_run.Stats[StatId.AutoRadius] * 2 * CellSize);
+            _cursor.Render(ToBoard(cursorX, cursorY), (float)_run.Stats[StatId.AutoRadius] * 2 * CellSize);
 
-            while (_helpers.Count < _run.HelperCount) _helpers.Add(CreateCursor("cursor", new Vector2(0.06f, 0.94f), 26));
+            while (_helpers.Count < _run.HelperCount) _helpers.Add(RunCursor.CreatePointer(_cursorLayer, 26));
             for (var i = 0; i < _helpers.Count; i++)
             {
                 var (x, y) = _run.GetHelperPosition(i);
                 _helpers[i].anchoredPosition = ToBoard(x, y);
             }
+        }
+
+        private void UpdateAugments()
+        {
+            if (_augmentWindow.IsOpen)
+            {
+                _augmentWindow.Animate(Time.deltaTime);
+                ReadAugmentKeys();
+                return;
+            }
+
+            _augmentDelay -= Time.deltaTime;
+            if (_augmentDelay <= 0) OpenAugments();
         }
 
         private void OpenAugments()
@@ -202,19 +307,22 @@ namespace Game.Presentation
 
         private void ChooseAugment(int index)
         {
-            if (_run.Phase != RunPhase.ChoosingAugment) return;
+            if (_run.Phase != RunPhase.ChoosingAugment || !_augmentWindow.IsReady) return;
 
+            var chosenId = _run.AugmentChoices[index].id;
             _run.ChooseAugment(index);
-            _hud.RefreshAugments(_run, _session.Data.Augments);
+            _hud.RefreshAugments(_run, _session.Data.Augments, chosenId);
             _augmentWindow.Hide();
             Cursor.visible = false;
         }
 
-        private void FinishRun()
+        private void FinishRun(string message)
         {
             Cursor.visible = true;
             _result = _run.CreateResult();
             var isNewRecord = _result.Reward > _session.Profile.BestReward;
+            var config = _session.Data.Config;
+            _effects.ShowText(message, ToBoard(config.gridWidth / 2.0, config.gridHeight / 2.0), 64, Color.white, 2);
             _resultWindow = new ResultWindow(_board.parent, _result, isNewRecord, Continue);
             SaveAsync().Forget();
         }
@@ -232,18 +340,11 @@ namespace Game.Presentation
 
         private void Continue()
         {
-            if (!_isSaving) SceneManager.LoadScene(SceneNames.Lobby);
+            if (!_isSaving && _resultWindow.IsReady) SceneManager.LoadScene(SceneNames.Lobby);
         }
 
         private RectTransform CreateLayer(string layerName) =>
             RetroUi.Rect(_board, layerName, 0, 0, _board.sizeDelta.x, _board.sizeDelta.y);
-
-        private RectTransform CreateCursor(string sprite, Vector2 pivot, float size)
-        {
-            var rect = RetroUi.Image(_cursorLayer, sprite, sprite, 0, 0, size, size).rectTransform;
-            rect.pivot = pivot;
-            return rect;
-        }
 
         private Vector2 ToBoard(double x, double y) =>
             new Vector2((float)x * CellSize, ((float)y - _session.Data.Config.gridHeight) * CellSize);

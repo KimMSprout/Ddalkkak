@@ -88,6 +88,13 @@ namespace Game.Domain
             }
         }
 
+        /// <summary>제한 시간이 남았어도 판을 끝낸다. 그때까지 얻은 것은 결과에 그대로 남는다.</summary>
+        public void Quit()
+        {
+            if (Phase != RunPhase.Playing) throw new InvalidOperationException("플레이 중이 아닙니다.");
+            Phase = RunPhase.Finished;
+        }
+
         public void ChooseAugment(int index)
         {
             if (Phase != RunPhase.ChoosingAugment) throw new InvalidOperationException("증강을 고르는 중이 아닙니다.");
@@ -107,7 +114,7 @@ namespace Game.Domain
             return new RunResult(_setup.FolderId, Reward, DestroyedFiles, Level, ElapsedSeconds);
         }
 
-        /// <summary>보조 커서는 자동 피해 반경 바로 바깥을 돈다.</summary>
+        /// <summary>보조 커서는 피해 반경 바로 바깥을 돈다.</summary>
         public (double X, double Y) GetHelperPosition(int index)
         {
             var angle = ElapsedSeconds * 2 + index * 2 * Math.PI / HelperCount;
@@ -115,17 +122,16 @@ namespace Game.Domain
             return (CursorX + Math.Cos(angle) * distance, CursorY + Math.Sin(angle) * distance);
         }
 
-        /// <summary>해당 위치에서 클릭을 받을 파일. 팝업이 다른 파일을 가린다. 없으면 null.</summary>
-        public RunFile FindClickTarget(double x, double y)
+        /// <summary>파일의 중심이 팝업에 가려졌는지. 가려진 파일은 클릭할 수 없다.</summary>
+        public bool IsCovered(RunFile file)
         {
-            RunFile target = null;
-            foreach (var file in _files)
+            foreach (var popup in _files)
             {
-                if (!file.IsAlive || !file.Contains(x, y)) continue;
-                if (target == null || file.Kind == FileKind.Popup) target = file; // 나중에 뜬 팝업이 맨 위
+                if (popup.Kind != FileKind.Popup || !popup.IsAlive || !popup.Contains(file.X, file.Y)) continue;
+                if (file.Kind != FileKind.Popup || popup.Id > file.Id) return true; // 나중에 뜬 팝업이 맨 위
             }
 
-            return target;
+            return false;
         }
 
         private void UpdateSpawning()
@@ -195,22 +201,27 @@ namespace Game.Domain
             if (_sinceLastClick > _config.rampResetSeconds) _clickStreak = 0;
             if (!click) return;
 
-            var target = FindClickTarget(CursorX, CursorY);
-            if (target == null) return;
+            // 자동 피해와 같은 원을 쓴다. 때리는 도중에 압축 파일에서 나온 파일은 이번 클릭을 받지 않는다
+            var radius = Stats[StatId.AutoRadius];
+            var targets = _files.FindAll(file => file.IsAlive && file.Overlaps(CursorX, CursorY, radius) && !IsCovered(file));
+            if (targets.Count == 0) return;
 
             _sinceLastClick = 0;
             _clickStreak++;
             var hits = _random.NextDouble() < Stats[StatId.DoubleClickChance] ? 2 : 1;
-            for (var i = 0; i < hits && target.IsAlive; i++) ClickOnce(target);
+            foreach (var target in targets)
+            {
+                for (var i = 0; i < hits && target.IsAlive; i++) HitByClick(target);
+            }
         }
 
-        private void ClickOnce(RunFile target)
+        private void HitByClick(RunFile target)
         {
             var ramp = Math.Min(_clickStreak * _config.rampPerClick, _config.rampMax) * Stats[StatId.ClickRamp];
             var damage = Stats.Get(StatId.ClickDamage).AddPercent(ramp).Value;
             var isCritical = _random.NextDouble() < Stats[StatId.CritChance];
             if (isCritical) damage *= Stats[StatId.CritMultiplier];
-            Damage(target, damage, 0, isCritical);
+            Damage(target, damage, 0, isCritical, true);
         }
 
         private void DamageArea(double x, double y, double radius, double damage, int chainDepth)
@@ -220,15 +231,15 @@ namespace Game.Domain
             for (var i = 0; i < count; i++)
             {
                 var file = _files[i];
-                if (file.IsAlive && !file.ClickOnly && file.Overlaps(x, y, radius)) Damage(file, damage, chainDepth, false);
+                if (file.IsAlive && !file.ClickOnly && file.Overlaps(x, y, radius)) Damage(file, damage, chainDepth);
             }
         }
 
-        private void Damage(RunFile file, double damage, int chainDepth, bool isCritical)
+        private void Damage(RunFile file, double damage, int chainDepth, bool isCritical = false, bool isClick = false)
         {
             if (file.Kind == FileKind.Popup) damage *= 1 + Stats[StatId.PopupBonus];
             file.Hp -= damage;
-            _events.Add(new RunEvent(RunEventType.FileDamaged, file, damage, isCritical));
+            _events.Add(new RunEvent(RunEventType.FileDamaged, file, damage, isCritical, isClick));
             if (!file.IsAlive) Destroy(file, chainDepth);
         }
 

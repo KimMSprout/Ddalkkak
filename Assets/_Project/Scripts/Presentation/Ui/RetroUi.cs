@@ -57,6 +57,20 @@ namespace Game.Presentation
             return rect;
         }
 
+        /// <summary>보이는 위치는 그대로 두고 기준점만 가운데로 옮긴다. 가운데를 중심으로 키우고 줄일 때 쓴다.</summary>
+        public static void CenterPivot(RectTransform rect)
+        {
+            rect.anchoredPosition += Vector2.Scale(new Vector2(0.5f, 0.5f) - rect.pivot, rect.sizeDelta);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        /// <summary>0에서 1로 가며 끝에서 살짝 넘쳤다가 돌아온다.</summary>
+        public static float EaseOutBack(float time)
+        {
+            var t = Mathf.Clamp01(time) - 1;
+            return 1 + 2.7f * t * t * t + 1.7f * t * t;
+        }
+
         public static Image Image(Transform parent, string name, string sprite, float x, float y, float width, float height)
         {
             var image = Rect(parent, name, x, y, width, height).gameObject.AddComponent<Image>();

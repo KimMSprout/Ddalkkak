@@ -51,6 +51,7 @@ namespace Game.Tests
 
             var encrypted = TestData.OnlyFiles(FileKind.Encrypted);
             encrypted.config.autoDamage = 2;
+            encrypted.config.autoRadius = 0; // 커서가 닿은 파일만
             var encryptedRun = TestData.StartRun(encrypted);
             var target = encryptedRun.Files[0];
 
@@ -60,6 +61,27 @@ namespace Game.Tests
             TestData.ClickUntilDestroyed(encryptedRun, target);
             Assert.That(target.IsAlive, Is.False);
             Assert.That(encryptedRun.Reward, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void Click_HitsSameFilesAsAutoDamage()
+        {
+            int[] DamagedFiles(double autoDamage, bool click)
+            {
+                var tables = TestData.OnlyFiles(FileKind.Normal);
+                tables.config.autoDamage = autoDamage;
+                tables.config.autoRadius = 2;
+                var run = TestData.StartRun(tables);
+                var center = run.Files[0];
+                if (click) run.Step(new RunInput(center.X, center.Y, true));
+                else TestData.Advance(run, 0.55, center.X, center.Y);
+                return run.Files.Where(f => f.Hp < f.MaxHp).Select(f => f.Id).ToArray();
+            }
+
+            var clicked = DamagedFiles(0, true);
+
+            Assert.That(clicked.Length, Is.GreaterThan(1));
+            Assert.That(clicked, Is.EqualTo(DamagedFiles(2, false)));
         }
 
         [Test]
@@ -86,7 +108,9 @@ namespace Game.Tests
         [Test]
         public void Zip_BurstsIntoNormalFiles_WithoutOverlap()
         {
-            var run = TestData.StartRun(TestData.OnlyFiles(FileKind.Zip));
+            var tables = TestData.OnlyFiles(FileKind.Zip);
+            tables.config.autoRadius = 0; // 커서가 닿은 파일만
+            var run = TestData.StartRun(tables);
 
             TestData.ClickUntilDestroyed(run, run.Files[0]);
 
@@ -156,6 +180,22 @@ namespace Game.Tests
                 Assert.That(run.Files.Select(f => f.Kind), Has.None.EqualTo(FileKind.Zip).And.None.EqualTo(FileKind.Virus));
                 TestData.Advance(run, 5, 8, 4);
             }
+        }
+
+        [Test]
+        public void Quit_KeepsRewardEarnedSoFar()
+        {
+            var run = TestData.StartRun(TestData.OnlyFiles(FileKind.Normal));
+            TestData.ClickUntilDestroyed(run, run.Files[0]);
+            var reward = run.Reward;
+            Assert.That(reward, Is.GreaterThan(0));
+
+            run.Quit();
+
+            var result = run.CreateResult();
+            Assert.That(result.Reward, Is.EqualTo(reward));
+            Assert.That(result.Seconds, Is.LessThan(60));
+            Assert.Throws<System.InvalidOperationException>(() => run.Quit());
         }
     }
 }

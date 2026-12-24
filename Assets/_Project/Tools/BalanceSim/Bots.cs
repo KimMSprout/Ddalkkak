@@ -64,7 +64,7 @@ namespace Game.BalanceSim
         public override RunInput Decide(RunSimulation run)
         {
             _clickTimer += RunSimulation.TickSeconds;
-            if (_target == null || !_target.IsAlive || run.FindClickTarget(_target.X, _target.Y) != _target)
+            if (_target == null || !_target.IsAlive || run.IsCovered(_target))
             {
                 _target = FindWeakest(run);
                 _reaction = ReactionSeconds;
@@ -86,7 +86,7 @@ namespace Game.BalanceSim
             foreach (var file in run.Files)
             {
                 if (best != null && file.Hp > best.Hp) continue;
-                if (run.FindClickTarget(file.X, file.Y) != file) continue;
+                if (run.IsCovered(file)) continue;
 
                 var distance = Math.Pow(file.X - run.CursorX, 2) + Math.Pow(file.Y - run.CursorY, 2);
                 if (best != null && file.Hp == best.Hp && distance >= bestDistance) continue;

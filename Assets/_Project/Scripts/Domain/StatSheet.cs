@@ -11,7 +11,7 @@ namespace Game.Domain
         ClickRamp,
         AutoDamage,
         AutoInterval,
-        AutoRadius,
+        AutoRadius, // 클릭도 같은 반경을 쓴다. DB에 저장된 이름이라 그대로 둔다
         HelperCursors,
         RunSeconds,
         ClockSpawnRate,

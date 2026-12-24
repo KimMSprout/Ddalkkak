@@ -73,17 +73,19 @@ namespace Game.Domain
     /// <summary>화면 연출용 기록. 시뮬레이션 결과에는 영향을 주지 않는다.</summary>
     public readonly struct RunEvent
     {
-        public RunEvent(RunEventType type, RunFile file, double value, bool isCritical = false)
+        public RunEvent(RunEventType type, RunFile file, double value, bool isCritical = false, bool isClick = false)
         {
             Type = type;
             File = file;
             Value = value;
             IsCritical = isCritical;
+            IsClick = isClick;
         }
 
         public RunEventType Type { get; }
         public RunFile File { get; } // TimeExtended, LevelUp에서는 null
         public double Value { get; } // 피해량, 얻은 용량, 늘어난 초, 도달한 레벨
         public bool IsCritical { get; }
+        public bool IsClick { get; } // 직접 클릭으로 준 피해인지
     }
 }

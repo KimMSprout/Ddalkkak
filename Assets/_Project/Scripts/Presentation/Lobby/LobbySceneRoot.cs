@@ -25,6 +25,7 @@ namespace Game.Presentation
         private SkillTreeWindow _skillTree;
         private ProgramWindow _programs;
         private GoalWindow _goal;
+        private TextMeshProUGUI _start;
         private TextMeshProUGUI _record;
         private TextMeshProUGUI _storage;
         private readonly List<(FolderData Data, Image Icon, GameObject Lock)> _folders = new List<(FolderData, Image, GameObject)>();
@@ -86,8 +87,8 @@ namespace Game.Presentation
         {
             var bar = RetroUi.Panel(_stage, "Taskbar", "panel_raised", 0, RetroUi.StageHeight - RetroUi.TaskbarHeight,
                 RetroUi.StageWidth, RetroUi.TaskbarHeight);
-            var folder = _session.Data.Folder(_session.SelectedFolderId).displayName;
-            RetroUi.Button(bar.transform, $"▶ {folder} 폴더 정리 시작 [Space]", 4, 4, 330, 32, StartRun);
+            var start = RetroUi.Button(bar.transform, "", 4, 4, 330, 32, StartRun);
+            _start = RetroUi.Label(start.transform, "", 16, 0, 0, 330, 32, TextAlignmentOptions.Center);
             _record = RetroUi.Label(bar.transform, "", 15, 760, 0, 250, 40, TextAlignmentOptions.Right);
             var tray = RetroUi.Panel(bar.transform, "Storage", "panel_sunken", 1030, 5, 244, 30);
             _storage = RetroUi.Label(tray.transform, "", 17, 8, 0, 226, 30, TextAlignmentOptions.Right, true);
@@ -95,6 +96,7 @@ namespace Game.Presentation
 
         private void Refresh()
         {
+            _start.text = $"▶ {_session.Data.Folder(_session.SelectedFolderId).displayName} 폴더 정리 시작 [Space]";
             _record.text = _session.HasUnsavedRuns
                 ? "판 결과 저장 대기 중"
                 : "최고 기록 " + RetroUi.Megabytes(_session.Profile.BestReward);
